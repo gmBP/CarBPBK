@@ -251,8 +251,20 @@ td:first-child{text-align:left}
 #reports .row label{margin:0}
 #reports .card{margin-top:16px}
 #editors h2{margin:26px 0 10px}
-.row-edit{align-items:end;padding:14px 16px 4px;margin-bottom:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
-.row-edit button{margin-bottom:12px}
+.rec{display:flex;align-items:center;gap:12px 20px;padding:12px 16px;margin-bottom:8px}
+.vals{flex:1;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 16px}
+.vals small{display:block;color:var(--mut);font-size:13px}
+.vals span{overflow-wrap:anywhere}
+.vals .off{color:var(--bad);font-weight:600}
+.vals .sign{height:36px;margin:2px 0 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.acts svg{width:18px;height:18px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.acts button:disabled,#editors [data-add]:disabled{cursor:not-allowed}
+.row-edit{border:2px solid var(--royal);margin-bottom:12px}
+.row-edit>b{display:block;color:var(--royal);margin-bottom:8px}
+.row-edit .grid{align-items:end;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.row-edit [data-remove]{margin-left:auto}
+[data-table=approvers] .row-edit .grid{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .sign{display:block;height:50px;margin:4px 0}
 dl.card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px}
 dt{color:var(--mut)}
@@ -302,6 +314,8 @@ nav svg{flex:none}
   #fileClose{order:0}
   #fileSave{margin-left:auto}
   .card{padding:16px}
+  .rec{flex-direction:column;align-items:stretch}
+  .vals{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fleet{grid-template-columns:minmax(0,1fr)}
   .veh{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center;padding:10px 12px}
   .veh img{height:60px;margin:0}
