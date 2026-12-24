@@ -123,13 +123,13 @@ test('ลบชื่อออกจากชีตเจ้าหน้าท�
   assert.throws(() => app.run('staffLoad', token), { signIn: true });
 });
 
-test('รหัสเจ้าหน้าที่: คนนอกรายชื่อไม่ได้อีเมล และคำตอบเหมือนกัน', () => {
+test('รหัสเจ้าหน้าที่: คนนอกรายชื่อถูกปฏิเสธและไม่ได้อีเมล', () => {
   const app = createApp();
-  assert.match(app.run('staffRequestCode', ME), /^[0-9a-f-]{36}$/);
+  assert.throws(() => app.run('staffRequestCode', ME), /ไม่มีสิทธิ์เข้าส่วนเจ้าหน้าที่/);
   assert.equal(app.mail.length, 0);
   assert.match(app.run('staffRequestCode', OWNER), /^[0-9a-f-]{36}$/);
   assert.equal(app.mail.length, 1);
-  app.run('staffRequestCode', OWNER);
+  assert.throws(() => app.run('staffRequestCode', OWNER), /รอ 1 นาที/);
   assert.equal(app.mail.length, 1, 'ขอซ้ำภายใน 1 นาทีไม่ส่งอีเมลเพิ่ม');
 });
 

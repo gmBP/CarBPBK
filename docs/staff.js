@@ -378,7 +378,7 @@ $('#ask').onsubmit = (e) => {
     $('#ask').hidden = true;
     $('#verify').reset();
     $('#verify').hidden = false;
-    message('ถ้าอีเมลนี้อยู่ในรายชื่อเจ้าหน้าที่ จะได้รับรหัสภายใน 1-2 นาที');
+    message('กรุณาดูรหัสในอีเมล ' + email.trim() + ' ถ้าไม่พบใน 1-2 นาที ให้ดูในจดหมายขยะ');
   });
 };
 $('#again').onclick = () => { message(''); signedOut(); };

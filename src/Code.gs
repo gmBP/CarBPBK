@@ -148,12 +148,13 @@ const SESSION_HOURS = 12;
 function staff_() { return readRows_('staff').map((x) => x[0].toLowerCase()).filter(String); }
 function editors_() { return readRows_('staff').filter((x) => x[0] && x[2] !== VIEWER).map((x) => x[0].toLowerCase()); }
 
-/** ตอบเหมือนกันไม่ว่าอีเมลจะอยู่ในรายชื่อหรือไม่ เพื่อไม่ให้ใช้ค้นหาว่าใครเป็นเจ้าหน้าที่ */
+/** ส่งรหัสเฉพาะอีเมลในรายชื่อเจ้าหน้าที่ อีเมลอื่นแจ้งทันทีว่าเข้าไม่ได้ */
 function staffRequestCode_(value) {
   const email = checkEmail_(value);
-  const challenge = Utilities.getUuid();
+  if (staff_().indexOf(email) < 0) throw userError_('อีเมลนี้ไม่มีสิทธิ์เข้าส่วนเจ้าหน้าที่ หากต้องการใช้งาน กรุณาติดต่อผู้ดูแลระบบ');
   const cache = CacheService.getScriptCache();
-  if (staff_().indexOf(email) < 0 || cache.get('wait-' + email)) return challenge;
+  if (cache.get('wait-' + email)) throw userError_('เพิ่งส่งรหัสไปที่อีเมลนี้ กรุณารอ 1 นาทีก่อนขอรหัสใหม่');
+  const challenge = Utilities.getUuid();
   cache.put('wait-' + email, '1', 60);
   const code = String(parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) % 100000000).padStart(8, '0');
   cache.put('code-' + challenge, JSON.stringify({ email: email, code: code, tries: CODE_TRIES }), CODE_MINUTES * 60);
