@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>ระบบขอใช้รถโรงเรียน</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>ระบบขอใช้รถโรงเรียน</b><span>โรงเรียนบางพลีราษฎร์บำรุง</span></div>
+  <nav aria-label="เมนูหลัก"><button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>ภาพรวม</button><button data-tab="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ขอใช้รถ</button><button data-tab="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16H7zM10 9h4M10 13h4"/></svg>สถานะคำขอ</button><button data-tab="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 11h16M9 3v5M15 3v5"/></svg>ตารางรถ</button></nav>
+  <div class="me"><span id="who"></span><button id="switch" hidden>เปลี่ยนผู้ใช้</button><a class="button" id="staffLink" href="staff.html">สำหรับเจ้าหน้าที่</a></div></div></header>
+
+<div class="hero" data-in="home"><div class="in">
+  <div><h1>ขอใช้รถราชการของโรงเรียน</h1><p>ส่งคำขอ ดูรถว่าง และติดตามการอนุมัติในที่เดียว</p><button class="primary" id="start">ขอใช้รถ</button></div>
+  <div class="kpis" id="kpis"></div>
+</div></div>
+
+<main>
+  <div id="msg" role="status" hidden></div>
+  <div class="work" data-in="home new">
+    <form id="request" class="card">
+      <div class="title"><h2>แบบขอใช้รถ</h2><span class="mut" id="stepName"></span></div>
+      <div id="step1">
+        <fieldset id="identity">
+          <div class="grid">
+            <label>อีเมลโรงเรียน<input name="email" type="email" autocomplete="email" placeholder="name@bp-school.ac.th" required></label>
+            <label>ชื่อ-สกุล<input name="name" autocomplete="name" maxlength="100" required></label>
+          </div>
+        </fieldset>
+        <div id="fields"></div>
+        <button class="primary big">ถัดไป: เอกสารและลายเซ็น</button>
+      </div>
+      <fieldset id="step2" hidden disabled>
+        <h2>เอกสารแนบ</h2>
+        <label>บันทึกขออนุญาตไปราชการ และหนังสือที่เกี่ยวข้อง<input id="files" type="file" accept="application/pdf,image/jpeg,image/png" multiple></label>
+        <p class="mut">PDF, JPG หรือ PNG ไม่เกิน 3 ไฟล์ ไฟล์ละไม่เกิน 5 MB</p>
+        <h2>ลายมือชื่อผู้ขอ</h2>
+        <canvas id="pad" width="600" height="180" aria-label="พื้นที่เซ็นชื่อ"></canvas>
+        <div class="row"><button type="button" id="clear">ล้างลายเซ็น</button><span class="mut">ถ้าไม่เซ็นตรงนี้ ให้เซ็นในเอกสารที่พิมพ์ออกมา</span></div>
+        <label class="check"><input id="policy" type="checkbox" required><span>ข้าพเจ้าได้รับอนุญาตไปราชการจากผู้อำนวยการโรงเรียน และจะปฏิบัติตามระเบียบโรงเรียนว่าด้วยการควบคุมดูแลการใช้รถโรงเรียน</span></label>
+        <div class="row"><button type="button" id="prev">ย้อนกลับ</button><button class="primary grow">ส่งคำขอ</button></div>
+      </fieldset>
+    </form>
+    <section class="card" id="vehicles">
+      <div class="title"><h2>รถของโรงเรียน</h2><span class="mut" id="when"></span></div>
+      <div id="fleet"></div>
+      <p class="mut" id="updated"></p>
+    </section>
+  </div>
+  <section class="card" id="day" data-in="home new">
+    <div class="title"><h2>ตารางเวลา <span id="dayName"></span></h2><div class="row"><button data-day="-1" aria-label="วันก่อน">‹</button><input id="dayDate" type="date" aria-label="เลือกวัน"><button data-day="1" aria-label="วันถัดไป">›</button></div></div>
+    <div id="lanes"></div>
+  </section>
+
+  <form id="enter" class="card login" hidden>
+    <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
+    <h1>ดูสถานะคำขอ</h1>
+    <p>กรอกอีเมลโรงเรียนและชื่อครั้งเดียว ครั้งต่อไประบบจะจำไว้ในเครื่องนี้</p>
+    <label>อีเมลโรงเรียน<input name="email" type="email" autocomplete="email" required></label>
+    <label>ชื่อ-สกุล<input name="name" autocomplete="name" maxlength="100" required></label>
+    <button class="primary big">ดูคำขอของฉัน</button>
+    <p class="mut">ถ้าใช้เครื่องร่วมกับผู้อื่น ให้กด "เปลี่ยนผู้ใช้" เมื่อใช้เสร็จ</p>
+  </form>
+  <section id="mine" class="narrow" hidden><h1>สถานะคำขอของฉัน</h1><p class="mut">หากข้อมูลไม่ถูกต้องหรือต้องการยกเลิก กรุณาติดต่อเจ้าหน้าที่งานยานพาหนะ</p><div id="list"></div></section>
+
+  <section id="cal" class="card" data-in="cal" hidden>
+    <div class="title"><h2>ตารางใช้รถ <span id="month"></span></h2><div class="row month"><button data-by="-1" aria-label="เดือนก่อน">‹</button><button data-by="1" aria-label="เดือนถัดไป">›</button></div></div>
+    <p class="mut">ทุกคนดูได้ แสดงเฉพาะรถและเวลา ไม่แสดงชื่อผู้ขอ สถานที่ หรือคนขับ</p>
+    <div id="calendar"></div>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="index.js"></script>
+</body>
+</html>

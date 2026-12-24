@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>ระบบขอใช้รถ · ส่วนเจ้าหน้าที่</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>ระบบขอใช้รถโรงเรียน</b><span>ส่วนเจ้าหน้าที่</span></div>
+  <nav hidden aria-label="เมนูหลัก"><button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>ภาพรวม</button><button data-tab="queue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5"/></svg>คำขอ</button><button data-tab="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 11h16M9 3v5M15 3v5"/></svg>ปฏิทิน</button><button data-tab="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>รายงาน</button><button data-tab="tables"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>ข้อมูลหลัก</button></nav>
+  <div class="me"><span id="who"></span><button id="signout" hidden>ออกจากระบบ</button></div></div></header>
+<div class="hero" id="hero" hidden><div class="in"><div><h1>ภาพรวมวันนี้</h1><p id="todayName"></p></div><div class="kpis" id="kpis"></div></div></div>
+<main>
+  <div id="msg" role="status" hidden></div>
+  <form id="ask" class="card login" hidden>
+    <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
+    <h1>เข้าส่วนเจ้าหน้าที่</h1>
+    <p>ระบบจะส่งรหัส 8 หลักไปที่อีเมลของท่าน ใช้ได้เฉพาะอีเมลในรายชื่อเจ้าหน้าที่</p>
+    <label>อีเมลเจ้าหน้าที่<input name="email" type="email" autocomplete="email" required></label>
+    <button class="primary big">ส่งรหัส</button>
+    <p class="mut"><a href="./">กลับหน้าขอใช้รถ</a></p>
+  </form>
+  <form id="verify" class="card login" hidden>
+    <h1>กรอกรหัสจากอีเมล</h1>
+    <label>รหัส 8 หลัก<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
+    <div class="row"><button class="primary">เข้าใช้งาน</button><button type="button" id="again">ใช้อีเมลอื่นหรือขอรหัสใหม่</button></div>
+  </form>
+  <div id="home" hidden>
+    <div class="work">
+      <section class="card"><div class="title"><h2>รอดำเนินการ</h2><span class="mut" id="waitCount"></span></div><div id="waiting"></div><div class="title"><h2>เดินทางวันนี้</h2></div><div id="going"></div></section>
+      <section class="card"><div class="title"><h2>สถานะรถตอนนี้</h2></div><div id="fleet"></div></section>
+    </div>
+  <section class="card" id="day">
+    <div class="title"><h2>ตารางเวลา <span id="dayName"></span></h2><div class="row"><button data-day="-1" aria-label="วันก่อน">‹</button><input id="dayDate" type="date" aria-label="เลือกวัน"><button data-day="1" aria-label="วันถัดไป">›</button></div></div>
+    <div id="lanes"></div>
+  </section>
+  </div>
+  <section id="queue" hidden>
+    <h1>คำขอทั้งหมด</h1>
+    <div class="grid">
+      <label>ค้นหา<input id="search" type="search" placeholder="เลขที่ ชื่อ สถานที่ หรือสแกน QR"></label>
+      <label>สถานะ<select id="filter"></select></label>
+    </div>
+    <div id="list"></div>
+  </section>
+  <section id="detail" class="narrow" hidden>
+    <button id="back">‹ กลับ</button>
+    <h1 id="title"></h1>
+    <form id="form">
+      <div class="card" id="step">
+        <h2 id="stepTitle"></h2>
+        <div id="timeline"></div>
+        <div data-for="head">
+          <label>ความเห็นหัวหน้างานยานพาหนะ<select name="opinionChoice"></select></label>
+          <label id="otherBox" hidden>ระบุความเห็นอื่น ๆ<input name="opinionOther" maxlength="300"></label>
+          <div class="grid">
+            <label>รถที่จัดให้<select name="vehicle"></select></label>
+            <label>พนักงานขับรถ<select name="driver"></select></label>
+          </div>
+          <div id="overlap" class="warn" hidden><p></p><label class="check"><input type="checkbox" name="allowOverlap" value="yes"><span>ยืนยันใช้รถหรือคนขับซ้อนกัน</span></label></div>
+        </div>
+        <div class="grid" data-for="trip">
+          <label>เลขไมล์ออก<input name="mileageOut" inputmode="numeric" maxlength="9"></label>
+          <label>เลขไมล์กลับ<input name="mileageIn" inputmode="numeric" maxlength="9"></label>
+          <label>หมายเหตุคนขับ<input name="driverNote" maxlength="500"></label>
+        </div>
+        <label>หมายเหตุถึงผู้ขอ (ต้องกรอกถ้าไม่อนุมัติ)<textarea name="staffNote" maxlength="500"></textarea></label>
+        <div class="row" id="actions"></div>
+      </div>
+      <div class="row" id="papers"></div>
+      <details>
+        <summary>แก้ไขข้อมูลคำขอหรือสถานะ</summary>
+        <label>สถานะ<select name="status"></select></label>
+        <h2>ผู้ขอ</h2>
+        <div class="grid">
+          <label>ชื่อ-สกุล<input name="name" maxlength="100" required></label>
+          <label>อีเมล<input name="email" type="email" required></label>
+        </div>
+        <div id="fields"></div>
+        <button class="primary">บันทึกและแจ้งผู้ขอทางอีเมล</button>
+      </details>
+    </form>
+  </section>
+  <section id="cal" class="card" hidden>
+    <div class="title"><h2>ปฏิทินใช้รถ <span id="month"></span></h2><div class="row month"><button data-by="-1" aria-label="เดือนก่อน">‹</button><button data-by="1" aria-label="เดือนถัดไป">›</button></div></div>
+    <div id="calendar"></div>
+  </section>
+  <section id="reports" hidden>
+    <h1>รายงานสรุปการใช้รถ</h1>
+    <div class="row"><label>ช่วงเวลา<select id="period"></select></label><button id="csv">ดาวน์โหลดรายการ (CSV เปิดใน Excel/Sheets ได้)</button></div>
+    <div id="report"></div>
+  </section>
+  <section id="tables" class="narrow" hidden>
+    <h1>ข้อมูลหลัก</h1>
+    <p class="mut">รถ คนขับ หรือผู้อนุมัติที่เลิกใช้ ให้เปลี่ยนเป็น "ปิด" แทนการลบ เพื่อให้เอกสารเดิมยังแสดงครบ</p>
+    <div id="editors"></div>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="staff.js"></script>
+</body>
+</html>
