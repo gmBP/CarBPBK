@@ -12,7 +12,7 @@ function actions_() {
     getDocument: getDocument_, getJob: getJob_, reportJob: reportJob_,
     // เจ้าหน้าที่
     staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
-    staffLoad: staffLoad_, staffBook: staffBook_, staffSave: staffSave_, staffFile: staffFile_, staffSaveTable: staffSaveTable_,
+    staffLoad: staffLoad_, staffBook: staffBook_, staffSave: staffSave_, staffDelete: staffDelete_, staffRestore: staffRestore_, staffFile: staffFile_, staffSaveTable: staffSaveTable_,
   };
 }
 
@@ -204,17 +204,27 @@ function requireStaff_(token, toEdit) {
 function staffLoad_(token) {
   const canEdit = editors_().indexOf(requireStaff_(token)) >= 0;
   const bookedBy = {};
-  readRows_('history').filter((h) => h[3] === STAFF_BOOKED).forEach((h) => { bookedBy[h[1]] = h[2]; });
+  const deletion = {};
+  readRows_('history').forEach((h) => {
+    if (h[3] === STAFF_BOOKED) bookedBy[h[1]] = h[2];
+    if (h[3] === STAFF_DELETED) deletion[h[1]] = h;
+  });
+  const rows = allRows_().reverse();
   return {
     canEdit: canEdit,
     canBook: canEdit, // หน้าเว็บซ่อนเมนูจองรถถ้าไม่มีค่านี้ คือยังไม่ได้ deploy โค้ดที่มี staffBook
-    requests: allRequests_().reverse().map((r) => Object.assign({}, r, {
+    canDelete: canEdit,
+    requests: rows.filter((r) => r.status !== DELETED).map((r) => Object.assign({}, r, {
       files: files_(r).map((f) => f.name),
       bookedBy: bookedBy[r.no] || '',
       docKey: docKey_(r),
       // คนที่ดูได้อย่างเดียวต้องไม่ได้ลิงก์คนขับ เพราะลิงก์นั้นเปลี่ยนสถานะได้
       jobKey: canEdit && r.driver && STEPS_DONE[r.status] >= 4 ? jobKey_(r) : '',
     })),
+    deleted: canEdit ? rows.filter((r) => r.status === DELETED).map((r) => {
+      const [at, , by] = deletion[r.no] || ['', '', ''];
+      return Object.assign({}, r, { deletedAt: at, deletedBy: by });
+    }) : [],
     statuses: STATUSES,
     opinions: OPINIONS,
     fleet: fleet_(),
@@ -278,6 +288,45 @@ function staffSave_(token, no, input) {
   return { mailed: mailed };
 }
 
+const STAFF_DELETED = 'ลบคำขอ';
+
+/** ซ่อนคำขอจากทุกหน้า ไม่ลบแถวในชีต สถานะเดิมเก็บในประวัติเพื่อใช้ตอนกู้คืน */
+function staffDelete_(token, no, seenUpdatedAt) {
+  const who = requireStaff_(token, true);
+  let r, before;
+  withLock_(() => {
+    r = findRequest_(String(no));
+    checkFresh_(r, seenUpdatedAt);
+    if (r.status === STATUS.TRAVELLING) throw userError_('รถกำลังเดินทางอยู่ กรุณาปิดงานก่อนลบ');
+    before = r.status;
+    r.status = DELETED;
+    r.updatedAt = now_();
+    saveRequest_(r);
+    logHistory_(r.no, who, STAFF_DELETED, before);
+  });
+  // คำขอที่ยังดำเนินการอยู่ ผู้ขอต้องรู้ว่าจะไม่ได้ใช้รถ
+  const active = STEPS_DONE[before] && before !== STATUS.DONE;
+  return { mailed: !active || mailRequester_(r, 'เจ้าหน้าที่ลบคำขอใช้รถ', 'เจ้าหน้าที่ลบคำขอใช้รถของท่านแล้ว'), notified: !!active };
+}
+
+function staffRestore_(token, no) {
+  const who = requireStaff_(token, true);
+  let r;
+  withLock_(() => {
+    r = allRows_().find((x) => x.no === String(no) && x.status === DELETED);
+    const log = readRows_('history').filter((h) => h[1] === String(no) && h[3] === STAFF_DELETED).pop();
+    if (!r || !log || STATUSES.indexOf(log[4]) < 0) throw userError_('กู้คืนคำขอเลขที่ ' + no + ' ไม่ได้');
+    const clash = overlap_(r.no, Object.assign({}, r, { status: log[4] }));
+    if (clash) throw userError_('กู้คืนไม่ได้ เพราะรถหรือคนขับถูกใช้ในคำขอเลขที่ ' + clash.no + ' ในเวลาเดียวกันแล้ว');
+    r.status = log[4];
+    r.updatedAt = now_();
+    saveRequest_(r);
+    logHistory_(r.no, who, 'กู้คืนคำขอ', r.status);
+  });
+  const active = STEPS_DONE[r.status] && r.status !== STATUS.DONE;
+  return { mailed: !active || mailRequester_(r, 'เจ้าหน้าที่กู้คืนคำขอใช้รถ', 'เจ้าหน้าที่กู้คืนคำขอใช้รถของท่านแล้ว'), notified: !!active };
+}
+
 /** คำขออื่นที่ยังไม่จบ และใช้รถหรือคนขับเดียวกันในเวลาที่ซ้อนกัน */
 function overlap_(no, next) {
   const active = (x) => STEPS_DONE[x.status] && x.status !== STATUS.DONE;
@@ -296,9 +345,13 @@ function checkOverlap_(no, next, allow) {
 
 function checkNotPast_(r) { if (r.startDate < now_().slice(0, 10)) throw userError_('วันที่ออกต้องไม่ใช่วันที่ผ่านมาแล้ว'); }
 
+function checkFresh_(r, seenUpdatedAt) {
+  if (seenUpdatedAt !== r.updatedAt) throw userError_('มีการแก้ไขคำขอนี้ระหว่างที่ท่านเปิดอยู่ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง');
+}
+
 /** แก้ r ให้เป็นค่าใหม่ บันทึกพร้อมประวัติ คืนรายการที่เปลี่ยน ('' ถ้าไม่มี) ต้องเรียกภายใน withLock_ */
 function applyChanges_(r, next, seenUpdatedAt, who) {
-  if (seenUpdatedAt !== r.updatedAt) throw userError_('มีการแก้ไขคำขอนี้ระหว่างที่ท่านเปิดอยู่ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง');
+  checkFresh_(r, seenUpdatedAt);
   const changes = Object.keys(next).filter((k) => r[k] !== next[k])
     .map((k) => LABEL[k] + ': ' + (r[k] || '-') + ' → ' + (next[k] || '-')).join('\n');
   if (!changes) return '';

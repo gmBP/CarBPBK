@@ -113,7 +113,7 @@ test('คำสั่งเจ้าหน้าที่ใช้ไม่ไ�
   for (const t of bad) {
     assert.throws(() => app.run('staffLoad', t), { signIn: true }, String(t));
     assert.throws(() => app.run('staffSave', t, '001/2570', booking()), { signIn: true }, String(t));
-    assert.throws(() => app.run('staffBook', t, booking()), { signIn: true }, String(t));
+    for (const a of ['staffBook', 'staffDelete', 'staffRestore']) assert.throws(() => app.run(a, t, '001/2570', ''), { signIn: true }, a);
   }
   assert.equal(app.run('staffLoad', token).requests.length, 1);
   app.now += 12 * 3600000;
@@ -286,6 +286,42 @@ test('เจ้าหน้าที่จองรถ: เลือกรถไ
   assert.equal(app.run('staffLoad', token).requests[0].bookedBy, '');
 });
 
+test('ลบคำขอ: หายจากทุกหน้า เก็บประวัติ ไม่ใช้เลขที่ซ้ำ และกู้คืนได้', () => {
+  const app = createApp();
+  const { no, docKey } = app.run('submitRequest', booking());
+  const token = app.signIn();
+  app.save(token, no, { ...ASSIGNED, status: 'รอรองผู้อำนวยการ' });
+  const seen = app.run('staffLoad', token).requests[0];
+  app.mail.length = 0;
+  assert.throws(() => app.run('staffDelete', token, no, 'เก่า'), /ระหว่างที่ท่านเปิด/);
+  assert.deepEqual(app.run('staffDelete', token, no, seen.updatedAt), { mailed: true, notified: true });
+  assert.deepEqual(app.mail.map((m) => m.to), [ME]);
+  const db = app.run('staffLoad', token);
+  assert.equal(db.requests.length, 0);
+  assert.deepEqual([db.deleted[0].no, db.deleted[0].deletedBy], [no, OWNER]);
+  assert.equal(mine(app).length, 0);
+  assert.equal(app.run('getBoard', '2026-12').bookings.length, 0);
+  assert.throws(() => app.run('getDocument', no, docKey), /ลิงก์นี้ใช้ไม่ได้/);
+  assert.throws(() => app.run('staffDelete', token, no, seen.updatedAt), /ไม่พบคำขอ/);
+  assert.equal(app.sheet('คำขอ').rows.length, 2, 'แถวในชีตยังอยู่');
+
+  const other = app.run('staffBook', token, booking({ vehicle: ASSIGNED.vehicle }));
+  assert.equal(other.no, '002/2570');
+  assert.throws(() => app.run('staffRestore', token, no), /เลขที่ 002/);
+  app.run('staffDelete', token, other.no, app.run('staffLoad', token).requests[0].updatedAt);
+  app.run('staffRestore', token, no);
+  const back = mine(app)[0];
+  assert.equal(back.status, 'รอรองผู้อำนวยการ');
+  assert.equal(back.steps[1].state, 'done');
+  assert.throws(() => app.run('staffRestore', token, no), /ไม่ได้/);
+});
+
+test('ลบคำขอไม่ได้ระหว่างรถกำลังเดินทาง', () => {
+  const { app, token } = approved();
+  app.save(token, '001/2570', { status: 'กำลังเดินทาง' });
+  assert.throws(() => app.run('staffDelete', token, '001/2570', app.run('staffLoad', token).requests[0].updatedAt), /ปิดงานก่อน/);
+});
+
 test('เอกสาร บท.04: เปิดด้วยลิงก์ในอีเมลเท่านั้น และผู้ลงนามไม่เปลี่ยนตามผู้บริหารคนใหม่', () => {
   const app = createApp();
   app.run('submitRequest', booking({ signature: SIGN }));
@@ -359,7 +395,7 @@ test('สิทธิ์ดูอย่างเดียว: ดูได้ �
   assert.equal(db.requests[0].jobKey, '');
   assert.throws(() => app.save(boss, '001/2570', { staffNote: 'x' }), /ดูได้อย่างเดียว/);
   assert.equal(db.canBook, false);
-  assert.throws(() => app.run('staffBook', boss, booking()), /ดูได้อย่างเดียว/);
+  for (const a of ['staffBook', 'staffDelete', 'staffRestore']) assert.throws(() => app.run(a, boss, '001/2570', ''), /ดูได้อย่างเดียว/, a);
   assert.throws(() => app.run('staffSaveTable', boss, 'staff', [], []), /ดูได้อย่างเดียว/);
   app.mail.length = 0;
   app.run('submitRequest', booking());

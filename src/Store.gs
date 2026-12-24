@@ -18,6 +18,8 @@ const STEPS_DONE = {
   [STATUS.HEAD]: 1, [STATUS.DEPUTY]: 2, [STATUS.DIRECTOR]: 3, [STATUS.APPROVED]: 4, [STATUS.TRAVELLING]: 4, [STATUS.DONE]: 6,
 };
 const STATUSES = Object.keys(STATUS).map((k) => STATUS[k]);
+// คำขอที่เจ้าหน้าที่ลบ แถวยังอยู่ในชีตเพื่อกู้คืนได้ แต่ทุกหน้าจะมองไม่เห็น
+const DELETED = 'ลบแล้ว';
 const TRIPS = ['ไป-กลับ', 'พักค้าง'];
 const VEHICLE_TYPES = ['รถตู้', 'Mu-7', 'รถ 6 ล้อ', 'รถกระบะ'];
 
@@ -125,7 +127,10 @@ function appendRow_(key, values) {
   writeRow_(sheet, sheet.getLastRow() + 1, values);
 }
 
-function allRequests_() {
+function allRequests_() { return allRows_().filter((r) => r.status !== DELETED); }
+
+/** รวมคำขอที่ลบแล้ว */
+function allRows_() {
   return readRows_('requests').map((row, i) => {
     const r = { row: i + 2 };
     REQUEST_COLUMNS.forEach((c, j) => { r[c[0]] = row[j]; });
@@ -167,6 +172,7 @@ function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:
 function nextNumber_() {
   const [y, m] = now_().split('-').map(Number);
   const suffix = '/' + (y + 543 + (m >= 10 ? 1 : 0));
-  const last = allRequests_().filter((r) => r.no.endsWith(suffix)).reduce((max, r) => Math.max(max, parseInt(r.no, 10)), 0);
+  // นับคำขอที่ลบแล้วด้วย เลขที่ที่ใช้ไปแล้วต้องไม่ถูกใช้ซ้ำ
+  const last = allRows_().filter((r) => r.no.endsWith(suffix)).reduce((max, r) => Math.max(max, parseInt(r.no, 10)), 0);
   return String(last + 1).padStart(3, '0') + suffix;
 }

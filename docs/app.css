@@ -169,6 +169,8 @@ button.big{width:100%;min-height:52px;font-size:17px}
 #step h2{margin-bottom:10px}
 details{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
 summary{font-weight:600;cursor:pointer;min-height:44px;padding:8px 0}
+#removal{align-items:center;margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+#removal .mut{flex:1 1 220px}
 details h2{margin:14px 0 8px}
 .warn{background:var(--outbg);border-radius:10px;padding:12px;margin-bottom:12px}
 .warn p{margin:0 0 8px}

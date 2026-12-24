@@ -87,7 +87,7 @@ function moveMonth(month, by) {
   return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
 }
 
-const pill = (status) => `<span class="pill ${{ 'ไม่อนุมัติ': 'bad', 'ยกเลิก': 'bad', 'อนุมัติแล้ว รอเดินทาง': 'good', 'กำลังเดินทาง': 'out', 'เสร็จสิ้น': 'good' }[status] || ''}">${esc(status)}</span>`;
+const pill = (status) => `<span class="pill ${{ 'ไม่อนุมัติ': 'bad', 'ยกเลิก': 'bad', 'ลบแล้ว': 'bad', 'อนุมัติแล้ว รอเดินทาง': 'good', 'กำลังเดินทาง': 'out', 'เสร็จสิ้น': 'good' }[status] || ''}">${esc(status)}</span>`;
 const LEGEND = '<p class="legend"><span class="ok">อนุมัติแล้ว</span><span class="out">กำลังเดินทาง</span><span class="wait">รออนุมัติ</span><span class="done">เสร็จสิ้น</span></p>';
 
 /** ปฏิทินรายเดือน events: { startDate, endDate, startTime, state, label, no? } จอเล็กจะแสดงเฉพาะวันที่มีรายการ */

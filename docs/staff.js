@@ -45,7 +45,7 @@ function view(name) {
 async function load() {
   const status = $('#filter').value;
   db = await staffCall('staffLoad');
-  $('#filter').innerHTML = '<option value="">ทุกสถานะ</option>' + options(db.statuses);
+  $('#filter').innerHTML = '<option value="">ทุกสถานะ</option>' + options(db.canDelete ? [...db.statuses, DELETED] : db.statuses);
   $('#filter').value = status;
   $('nav [data-tab=tables]').hidden = !db.canEdit;
   $('nav [data-tab=book]').hidden = !db.canBook;
@@ -95,11 +95,12 @@ const printLink = (r) => `<a class="button" target="_blank" rel="noopener" href=
 function list() {
   const q = searchText();
   const s = $('#filter').value;
-  const rows = db.requests.filter((r) => (!s || r.status === s) && [r.no, r.name, r.destination].join(' ').toLowerCase().includes(q));
+  const deleted = s === DELETED;
+  const rows = (deleted ? db.deleted : db.requests).filter((r) => (!s || r.status === s) && [r.no, r.name, r.destination].join(' ').toLowerCase().includes(q));
   $('#list').innerHTML = rows.map((r) => `<div class="card">
     <div class="title"><h2>${esc(r.destination)}</h2>${pill(r.status)}</div>
     <div class="mut">เลขที่ ${esc(r.no)}<br>${esc(r.name)} · ${esc(r.department)}<br>${esc(when(r))}<br>${esc(r.vehicle || 'ขอ' + r.vehicleType)}${r.driver ? ' · ' + esc(r.driver) : ''}</div>
-    <div class="row"><button data-no="${esc(r.no)}">${db.canEdit ? 'เปิดและดำเนินการ' : 'เปิดดู'}</button>${printLink(r)}</div>
+    <div class="row">${deleted ? `<button data-restore="${esc(r.no)}">กู้คืน</button><span class="mut">ลบโดย ${esc(r.deletedBy)} เมื่อ ${esc(r.deletedAt && thaiDate(r.deletedAt.slice(0, 10)) + r.deletedAt.slice(10, 16))} น.</span>` : `<button data-no="${esc(r.no)}">${db.canEdit ? 'เปิดและดำเนินการ' : 'เปิดดู'}</button>${printLink(r)}`}</div>
   </div>`).join('') || '<p>ไม่มีคำขอ</p>';
 }
 
@@ -115,6 +116,7 @@ function calendar() {
 
 const HEAD = 'รอหัวหน้างานยานพาหนะ', DEPUTY = 'รอรองผู้อำนวยการ', DIRECTOR = 'รอผู้อำนวยการ';
 const READY = 'อนุมัติแล้ว รอเดินทาง', TRAVELLING = 'กำลังเดินทาง', DONE = 'เสร็จสิ้น', REJECTED = 'ไม่อนุมัติ', CANCELLED = 'ยกเลิก';
+const DELETED = 'ลบแล้ว';
 const STOPPED = [REJECTED, CANCELLED];
 const APPROVED = [READY, TRAVELLING, DONE];
 const OTHER = 'อื่น ๆ (ระบุ)';
@@ -132,6 +134,7 @@ const NEXT = {
 // คงค่าเดิมไว้ในตัวเลือก แม้รถหรือคนขับถูกปิดใช้งานแล้ว
 const choices = (items, now) => '<option value="">ยังไม่จัด</option>' + options(now && !items.includes(now) ? [now, ...items] : items);
 
+let armed = null; // ปุ่มที่กดครั้งแรกแล้ว รอกดยืนยัน
 function open(no) {
   current = db.requests.find((r) => r.no === no);
   const form = $('#form');
@@ -156,6 +159,9 @@ function open(no) {
     + current.files.map((name, i) => `<button type="button" data-file="${i}">ไฟล์แนบ: ${esc(name)}</button>`).join('');
   $('details').open = false;
   $('details').hidden = !db.canEdit;
+  $('#removal').hidden = !db.canDelete || current.status === TRAVELLING;
+  $('#delete').textContent = 'ลบคำขอนี้';
+  armed = null;
   for (const el of f) if (el.type !== 'button') el.disabled = !db.canEdit;
   changed();
   message('');
@@ -257,7 +263,6 @@ $('#form').oninput = changed;
 // ช่องที่กรอกไม่ครบอาจอยู่ในส่วนที่พับไว้ ต้องเปิดให้เห็น
 $('#form').addEventListener('invalid', () => { $('details').open = true; }, true);
 $('#form').onsubmit = (e) => { e.preventDefault(); busy(e.submitter, () => save()); };
-let armed = null;
 $('#actions').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -265,6 +270,26 @@ $('#actions').onclick = (e) => {
   if (b.dataset.status === CANCELLED && armed !== b) { armed = b; b.textContent = 'กดอีกครั้งเพื่อยืนยันยกเลิก'; return; }
   if ($('#form').reportValidity()) busy(b, () => save(b.dataset.status));
 };
+$('#delete').onclick = (e) => {
+  const b = e.target;
+  if (armed !== b) { armed = b; b.textContent = 'กดอีกครั้งเพื่อยืนยันลบ'; return; }
+  busy(b, async () => {
+    const no = current.no;
+    const res = await staffCall('staffDelete', no, current.updatedAt);
+    view('queue');
+    await load();
+    message('ลบคำขอเลขที่ ' + no + ' แล้ว' + mailNote(res), !res.mailed);
+  });
+};
+const mailNote = (res) => (!res.mailed ? MAIL_FAILED : res.notified ? ' และแจ้งผู้ขอทางอีเมลแล้ว' : '');
+$('#list').addEventListener('click', (e) => {
+  const no = e.target.dataset.restore;
+  if (no) busy(e.target, async () => {
+    const res = await staffCall('staffRestore', no);
+    await load();
+    message('กู้คืนคำขอเลขที่ ' + no + ' แล้ว' + mailNote(res), !res.mailed);
+  });
+});
 $('#papers').onclick = (e) => {
   const i = e.target.dataset.file;
   if (i === undefined) return;
