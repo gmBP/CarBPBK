@@ -61,7 +61,8 @@ function submitRequest_(input) {
   }
   const mailed = mailRequester_(r, 'ได้รับคำขอใช้รถ', 'ได้รับคำขอใช้รถของท่านแล้ว');
   mailStaff_(r, 'คำขอใช้รถใหม่', 'มีคำขอใหม่จาก ' + r.name);
-  return { no: r.no, mailed: mailed };
+  // รหัสเอกสารให้เฉพาะเครื่องที่ส่งคำขอ getMyRequests ต้องไม่ส่งรหัสนี้ เพราะใครก็พิมพ์อีเมลของผู้อื่นได้
+  return { no: r.no, mailed: mailed, docKey: docKey_(r) };
 }
 
 /** ออกเลขที่ บันทึกคำขอใหม่ และเก็บประวัติว่าใครสร้าง ต้องเรียกภายใน withLock_ */
