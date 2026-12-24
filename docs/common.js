@@ -227,6 +227,8 @@ function fillForm(form, given) {
 
 // ลิงก์เอกสารและใบสั่งงานเก็บเลขที่กับรหัสไว้หลัง # ซึ่งเบราว์เซอร์ไม่ส่งไปที่เซิร์ฟเวอร์ของเว็บ
 const linkParams = () => new URLSearchParams(location.hash.slice(1));
+// QR บน บท.04 มีแค่เลขที่ ไม่มีรหัส สิทธิ์แก้สถานะมาจากการเข้าใช้งานของเจ้าหน้าที่เท่านั้น
+const staffLink = (no) => new URL('staff.html#no=' + encodeURIComponent(no), location.href).href;
 const pageLink = (page, no, key) => new URL(page + '#no=' + encodeURIComponent(no) + '&k=' + key, location.href).href;
 
 function moveMonth(month, by) {

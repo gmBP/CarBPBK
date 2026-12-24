@@ -1,5 +1,7 @@
 const KEY = 'carbooking-staff';
 let db, current;
+// เลขที่จาก QR บนเอกสาร เก็บไว้จนเปิดคำขอนั้นได้ แม้ต้องเข้าใช้งานก่อน
+let scanned = linkParams().get('no');
 // ปกติเก็บใน sessionStorage: ปิดแท็บแล้วต้องเข้าใหม่ ถ้าเลือกจำเครื่องนี้จะเก็บใน localStorage
 let session = JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY)); // { token, email, remember }
 
@@ -23,6 +25,28 @@ function signedOut() {
   $('#ask').elements.password.value = '';
   $('#passwordBox').close();
   $('#ask').hidden = false;
+  askForScan();
+}
+
+/** หน้าเข้าใช้งานหลังสแกน บอกว่าเป็นเอกสารใด และเลือกจำเครื่องไว้ให้ เพราะมักเป็นมือถือส่วนตัวที่ต้องสแกนบ่อย */
+function askForScan() {
+  $('#scanned').hidden = !scanned;
+  if (!scanned) return;
+  $('#scanned').textContent = 'เอกสารเลขที่ ' + scanned + ' เข้าใช้งานเพื่ออัปเดตสถานะ เฉพาะเจ้าหน้าที่เท่านั้น';
+  $('#ask').elements.remember.checked = true;
+}
+
+/** เปิดคำขอที่สแกน คืน false ถ้าไม่ได้มาจากการสแกน */
+function openScanned() {
+  if (!scanned) return false;
+  const no = scanned;
+  scanned = null;
+  history.replaceState(null, '', location.pathname);
+  if (db.requests.some((r) => r.no === no)) { open(no); return true; }
+  $('#search').value = '';
+  view('queue');
+  message('ไม่พบคำขอเลขที่ ' + no + ' อาจถูกลบแล้ว', true);
+  return true;
 }
 
 // ทุกคำสั่งของเจ้าหน้าที่แนบ token ไปด้วย ถ้าหมดอายุให้กลับไปหน้าเข้าใช้งาน
@@ -165,21 +189,29 @@ function open(no) {
   const [title, buttons] = NEXT[current.status] || [current.status, []];
   $('#title').textContent = 'คำขอเลขที่ ' + current.no;
   $('#stepTitle').textContent = title;
-  $('#timeline').innerHTML = `<p>${esc(current.name)} · ${esc(current.department)} · ${esc(current.phone)}<br>ขอ${esc(current.vehicleType)}ไป ${esc(current.destination)}<br>${esc(when(current))}${current.bookedBy ? '<br>จองโดยเจ้าหน้าที่ ' + esc(current.bookedBy) : ''}<br>ครู ${esc(current.teachers)} นักเรียน ${esc(current.students)} · ${esc(current.trip)} · ${esc(current.needDriver)}พนักงานขับรถ</p>`;
+  $('#timeline').innerHTML = `<p>${esc(current.name)} · ${esc(current.department)} · ${esc(current.phone)}<br>ขอ${esc(current.vehicleType)}ไป ${esc(current.destination)}<br>${esc(when(current))}${current.bookedBy ? '<br>จองโดยเจ้าหน้าที่ ' + esc(current.bookedBy) : ''}${current.vehicle ? `<br><b>${esc([current.vehicle, current.driver].filter(Boolean).join(' · '))}</b>` : ''}<br>ครู ${esc(current.teachers)} นักเรียน ${esc(current.students)} · ${esc(current.trip)} · ${esc(current.needDriver)}พนักงานขับรถ</p>`;
   $('[data-for=trip]').hidden = !APPROVED.includes(current.status);
+  for (const x of [f.mileageIn, f.driverNote]) x.parentNode.hidden = current.status === READY; // กรอกเมื่อกลับมาแล้ว
+  // ขั้นแรกต้องจัดรถก่อน ช่องจึงอยู่เหนือปุ่ม ขั้นถัดไปแค่บันทึกผล ปุ่มจึงอยู่บนสุดให้กดได้ทันทีหลังสแกน
+  const arranging = current.status === HEAD;
+  $('#arrange').classList.toggle('plain', arranging);
+  $('#arrange').open = arranging || !db.canEdit;
+  if (arranging) $('#arrange').after($('#actions')); else $('#arrange').before($('#actions'));
+  $('#saveArrange').hidden = arranging || !db.canEdit;
   $('#actions').innerHTML = db.canEdit ? buttons.map(([label, status, kind]) => `<button type="button" class="${kind}" data-status="${esc(status)}">${esc(label)}</button>`).join('') : '';
   $('#papers').innerHTML = printLink(current)
     + (current.jobKey ? `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('job.html', current.no, current.jobKey))}">ใบสั่งงานคนขับ + QR</a>` : '');
   $('#evidence').hidden = !current.files.length;
   $('#files').innerHTML = current.files.map((name, i) => `<button type="button" data-file="${i}">ดู ${esc(name)}</button>`).join('');
-  $('details').open = false;
-  $('details').hidden = !db.canEdit;
+  $('#edit').open = false;
+  $('#edit').hidden = !db.canEdit;
   $('#removal').hidden = !db.canDelete || current.status === TRAVELLING;
   $('#delete').textContent = 'ลบคำขอนี้';
   armed = null;
   for (const el of f) if (el.type !== 'button') el.disabled = !db.canEdit;
   showOthers(form);
   changed();
+  if (!$('#overlap').hidden) $('#arrange').open = true;
   message('');
   view('detail');
   scrollTo(0, 0);
@@ -249,7 +281,11 @@ function save(status) {
   if (status) f.status = status;
   f.opinion = f.opinionChoice === OTHER ? f.opinionOther : f.opinionChoice;
   if (f.opinionChoice === OTHER && !f.opinion.trim()) return message('กรุณาระบุความเห็นอื่น ๆ', true);
-  if (f.status === REJECTED && !f.staffNote.trim()) return message('กรุณากรอกเหตุผลที่ไม่อนุมัติในช่องหมายเหตุ', true);
+  if (f.status === REJECTED && !f.staffNote.trim()) {
+    $('#arrange').open = true;
+    $('#form').elements.staffNote.focus();
+    return message('กรุณากรอกเหตุผลที่ไม่อนุมัติในช่องหมายเหตุ', true);
+  }
   const no = current.no;
   saving('กำลังบันทึกคำขอ', async (step) => {
     step('กำลังบันทึกคำขอเลขที่ ' + no, 60);
@@ -280,7 +316,7 @@ setInterval(() => { if (session && db && !document.hidden && ['home', 'queue'].i
 $('.month').onclick = (e) => { if (e.target.dataset.by) { month = moveMonth(month, Number(e.target.dataset.by)); calendar(); } };
 $('#form').oninput = changed;
 // ช่องที่กรอกไม่ครบอาจอยู่ในส่วนที่พับไว้ ต้องเปิดให้เห็น
-$('#form').addEventListener('invalid', () => { $('details').open = true; }, true);
+$('#form').addEventListener('invalid', () => { $('#edit').open = true; }, true);
 $('#form').onsubmit = (e) => { e.preventDefault(); save(); };
 $('#actions').onclick = (e) => {
   const b = e.target.closest('button');
@@ -556,7 +592,15 @@ async function start() {
   $('nav').hidden = false;
   $('#changePassword').hidden = !['own', 'given'].includes(db.password);
   if (db.password === 'given') message('รหัสผ่านนี้ผู้ดูแลระบบตั้งให้ กดปุ่ม "รหัสผ่าน" ด้านบนเพื่อตั้งรหัสของท่านเอง');
-  view(page === 'detail' ? 'queue' : page);
+  if (!openScanned()) view(page === 'detail' ? 'queue' : page);
 }
+
+// สแกนใบถัดไปขณะหน้านี้เปิดอยู่
+addEventListener('hashchange', () => {
+  scanned = linkParams().get('no');
+  if (!scanned) return;
+  if (!session || !db) return askForScan();
+  load().then(openScanned, (e) => message(e.message, true));
+});
 
 if (session) start().catch((e) => message(e.message, true)); else signedOut();
