@@ -15,13 +15,27 @@ function tab(name) {
   page = name;
   document.body.dataset.view = name;
   document.querySelectorAll('[data-in]').forEach((el) => { el.hidden = !el.dataset.in.split(' ').includes(name); });
-  $('#enter').hidden = name !== 'mine' || !!user;
-  $('#mine').hidden = name !== 'mine' || !user;
+  $('#mine').hidden = name !== 'mine';
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
   if (name === 'cal') calendar();
-  if (name === 'mine' && user) refresh();
+  if (name === 'mine') refresh();
   if (name === 'home' || name === 'new') board();
   scrollTo(0, 0);
+}
+
+/** ยังไม่รู้ว่าใครใช้ ให้ถามอีเมลและชื่อก่อนแสดงหน้าอื่น */
+function ask() {
+  page = 'enter';
+  document.querySelectorAll('[data-in], #mine, nav').forEach((el) => { el.hidden = true; });
+  $('#enter').hidden = false;
+  scrollTo(0, 0);
+}
+
+function enter() {
+  $('#enter').hidden = true;
+  $('nav').hidden = false;
+  render();
+  tab('home');
 }
 
 function render() {
@@ -29,7 +43,6 @@ function render() {
   $('#staffLink').hidden = !!user;
   $('#who').textContent = user ? user.name : '';
   $('#who').title = user ? user.email : '';
-  $('#identity').hidden = $('#identity').disabled = !!user;
   step(1);
   if (user) fillForm($('#request'), { controller: user.name, ...user });
 }
@@ -128,7 +141,7 @@ $('#list').onclick = (e) => {
   const no = e.target.dataset.doc;
   if (no) busy(e.target, async () => { await call('mailMyDocument', user.email, no); message('ส่งเอกสารเลขที่ ' + no + ' ไปที่ ' + user.email + ' แล้ว'); });
 };
-$('#switch').onclick = () => { forget(); user = null; $('#enter').reset(); $('#request').reset(); clearPad(); $('#list').innerHTML = ''; message(''); render(); tab('home'); };
+$('#switch').onclick = () => { forget(); user = null; $('#enter').reset(); $('#request').reset(); clearPad(); $('#list').innerHTML = ''; message(''); render(); ask(); };
 
 function setUser(f) {
   const email = f.email.trim().toLowerCase();
@@ -144,8 +157,7 @@ $('#enter').onsubmit = (e) => {
   const f = readForm(e.target);
   if (!setUser(f)) return;
   message('');
-  render();
-  tab('mine');
+  enter();
 };
 
 // ---------- ลายเซ็นและไฟล์แนบ ----------
@@ -199,12 +211,6 @@ $('#request').onsubmit = (e) => {
   const f = readForm(e.target);
   if (current === 1) {
     if (!formRange($('#request'))) return message('เวลากลับต้องอยู่หลังเวลาออก', true);
-    if (!user) {
-      if (!setUser(f)) return;
-      $('#switch').hidden = false;
-      $('#staffLink').hidden = $('#identity').hidden = $('#identity').disabled = true;
-      $('#who').textContent = user.name;
-    }
     message('');
     step(2);
     $('#request').scrollIntoView({ block: 'start' });
@@ -225,5 +231,4 @@ $('#request').onsubmit = (e) => {
 };
 
 user = load();
-render();
-tab('home');
+if (user) enter(); else { render(); ask(); }

@@ -11,26 +11,20 @@
 </head>
 <body>
 <header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>ระบบขอใช้รถโรงเรียน</b><span>โรงเรียนบางพลีราษฎร์บำรุง</span></div>
-  <nav aria-label="เมนูหลัก"><button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>ภาพรวม</button><button data-tab="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ขอใช้รถ</button><button data-tab="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16H7zM10 9h4M10 13h4"/></svg>สถานะคำขอ</button><button data-tab="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 11h16M9 3v5M15 3v5"/></svg>ตารางรถ</button></nav>
+  <nav hidden aria-label="เมนูหลัก"><button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>ภาพรวม</button><button data-tab="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ขอใช้รถ</button><button data-tab="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16H7zM10 9h4M10 13h4"/></svg>สถานะคำขอ</button><button data-tab="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 11h16M9 3v5M15 3v5"/></svg>ตารางรถ</button></nav>
   <div class="me"><span id="who"></span><button id="switch" hidden>เปลี่ยนผู้ใช้</button><a class="button" id="staffLink" href="staff.html">สำหรับเจ้าหน้าที่</a></div></div></header>
 
-<div class="hero" data-in="home"><div class="in">
+<div class="hero" data-in="home" hidden><div class="in">
   <div><h1>ขอใช้รถราชการของโรงเรียน</h1><p>ส่งคำขอ ดูรถว่าง และติดตามการอนุมัติในที่เดียว</p><button class="primary" id="start">ขอใช้รถ</button></div>
   <div class="kpis" id="kpis"></div>
 </div></div>
 
 <main>
   <div id="msg" role="status" hidden></div>
-  <div class="work" data-in="home new">
+  <div class="work" data-in="home new" hidden>
     <form id="request" class="card">
       <div class="title"><h2>แบบขอใช้รถ</h2><span class="mut" id="stepName"></span></div>
       <div id="step1">
-        <fieldset id="identity">
-          <div class="grid">
-            <label>อีเมลโรงเรียน<input name="email" type="email" autocomplete="email" placeholder="name@bp-school.ac.th" required></label>
-            <label>ชื่อ-สกุล<input name="name" autocomplete="name" maxlength="100" required></label>
-          </div>
-        </fieldset>
         <div id="fields"></div>
         <button class="primary big">ถัดไป: เอกสารและลายเซ็น</button>
       </div>
@@ -51,18 +45,18 @@
       <p class="mut" id="updated"></p>
     </section>
   </div>
-  <section class="card" id="day" data-in="home new">
+  <section class="card" id="day" data-in="home new" hidden>
     <div class="title"><h2>ตารางเวลา <span id="dayName"></span></h2><div class="row"><button data-day="-1" aria-label="วันก่อน">‹</button><input id="dayDate" type="date" aria-label="เลือกวัน"><button data-day="1" aria-label="วันถัดไป">›</button></div></div>
     <div id="lanes"></div>
   </section>
 
   <form id="enter" class="card login" hidden>
     <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
-    <h1>ดูสถานะคำขอ</h1>
-    <p>กรอกอีเมลโรงเรียนและชื่อครั้งเดียว ครั้งต่อไประบบจะจำไว้ในเครื่องนี้</p>
-    <label>อีเมลโรงเรียน<input name="email" type="email" autocomplete="email" required></label>
+    <h1>ยินดีต้อนรับ</h1>
+    <p>กรอกอีเมลโรงเรียนและชื่อเพื่อเข้าใช้งาน ครั้งต่อไประบบจะจำไว้ในเครื่องนี้</p>
+    <label>อีเมลโรงเรียน<input name="email" type="email" autocomplete="email" placeholder="name@bp-school.ac.th" required></label>
     <label>ชื่อ-สกุล<input name="name" autocomplete="name" maxlength="100" required></label>
-    <button class="primary big">ดูคำขอของฉัน</button>
+    <button class="primary big">เข้าใช้งาน</button>
     <p class="mut">ถ้าใช้เครื่องร่วมกับผู้อื่น ให้กด "เปลี่ยนผู้ใช้" เมื่อใช้เสร็จ</p>
   </form>
   <section id="mine" class="narrow" hidden><h1>สถานะคำขอของฉัน</h1><p class="mut">หากข้อมูลไม่ถูกต้องหรือต้องการยกเลิก กรุณาติดต่อเจ้าหน้าที่งานยานพาหนะ</p><div id="list"></div></section>
