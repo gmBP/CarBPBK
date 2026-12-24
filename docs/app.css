@@ -263,17 +263,19 @@ nav svg{flex:none}
   nav button.on{color:var(--royal)}
   nav svg{width:24px;height:24px}
   :root{--bar:60px;--pic:100vw}
-  /* ภาพเป็นพื้นของส่วนหัวทั้งหมด: ท้องฟ้าอยู่หลังโลโก้ ถนนค่อยๆ กลายเป็นสีกรมท่าหลังหัวข้อและตัวเลข */
-  .hero{--h:calc(30.67vw + var(--bar));background:linear-gradient(#2a5cab calc(var(--h) - 24px),var(--navy) calc(var(--h) + 170px))}
-  .hero::before{height:calc(var(--bar) + 24px);background:linear-gradient(rgba(11,37,89,.62),rgba(11,37,89,.45) 55%,transparent)}
-  .banner{position:static;display:block;height:var(--h);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
+  /* ภาพเป็นพื้นของส่วนหัวทั้งหมด: หัวข้ออยู่บนท้องฟ้า รถอยู่ตรงกลาง การ์ดตัวเลข (สูง 84px) อยู่บนถนน
+     ส่วนที่ภาพไม่ถึง ใช้สีท้องฟ้าและสีถนนต่อจากขอบภาพ */
+  .hero{background:linear-gradient(#0f8be6 0,#1b9bf0 calc(100% - 118px),#6e99d2 calc(100% - 108px),#3d6fb5)}
+  .hero::before{height:calc(100% - 108px - 24vw);background:linear-gradient(rgba(11,37,89,.72),rgba(11,37,89,.56) 72%,transparent)}
+  .banner{top:auto;bottom:102px;height:calc(30.67vw + 56px);mask-image:linear-gradient(transparent,#000 56px,#000 calc(100% - 16px),transparent)}
   header .me button,header .me .button{background:rgba(11,37,89,.45)}
-  .hero .in{display:block;min-height:0;padding:8px 16px 20px}
+  .hero .in{display:block;min-height:0;padding:calc(var(--bar) + 10px) 16px 16px}
   .hero .in>*{width:auto}
   .hero h1{font-size:26px}
   .hero #start{display:flex;width:100%;margin-top:14px;background:#fff;color:var(--navy);border-color:#fff}
-  .hero .kpis{margin-top:16px;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
-  .hero .kpi{padding:10px 8px;background:rgba(255,255,255,.14)}
+  .hero p{color:#e8effc}
+  .hero .kpis{max-width:none;margin-top:calc(30.67vw + 22px);gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .hero .kpi{min-height:84px;padding:10px 8px;background:rgba(11,37,89,.8)}
   .hero .kpi b{font-size:24px}
   .hero .kpi span{font-size:13px;line-height:1.3;display:block}
   main{padding:20px 16px 110px}
