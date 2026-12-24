@@ -156,8 +156,9 @@ function open(no) {
   $('[data-for=trip]').hidden = !APPROVED.includes(current.status);
   $('#actions').innerHTML = db.canEdit ? buttons.map(([label, status, kind]) => `<button type="button" class="${kind}" data-status="${esc(status)}">${esc(label)}</button>`).join('') : '';
   $('#papers').innerHTML = printLink(current)
-    + (current.jobKey ? `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('job.html', current.no, current.jobKey))}">ใบสั่งงานคนขับ + QR</a>` : '')
-    + current.files.map((name, i) => `<button type="button" data-file="${i}">ไฟล์แนบ: ${esc(name)}</button>`).join('');
+    + (current.jobKey ? `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('job.html', current.no, current.jobKey))}">ใบสั่งงานคนขับ + QR</a>` : '');
+  $('#evidence').hidden = !current.files.length;
+  $('#files').innerHTML = current.files.map((name, i) => `<button type="button" data-file="${i}">ดู ${esc(name)}</button>`).join('');
   $('details').open = false;
   $('details').hidden = !db.canEdit;
   $('#removal').hidden = !db.canDelete || current.status === TRAVELLING;
@@ -291,13 +292,12 @@ $('#list').addEventListener('click', (e) => {
     message('กู้คืนคำขอเลขที่ ' + no + ' แล้ว' + mailNote(res), !res.mailed);
   });
 });
-$('#papers').onclick = (e) => {
+$('#files').onclick = (e) => {
   const i = e.target.dataset.file;
   if (i === undefined) return;
-  busy(e.target, async () => {
-    const f = await staffCall('staffFile', current.no, i);
-    download(f.name, new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], { type: f.type }));
-  });
+  message('');
+  const no = current.no;
+  openViewer(current.files, (at) => staffCall('staffFile', no, at), Number(i));
 };
 
 // ---------- รายงาน ----------

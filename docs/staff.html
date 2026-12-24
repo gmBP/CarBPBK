@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; worker-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <title>ระบบขอใช้รถ · ส่วนเจ้าหน้าที่</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap">
@@ -91,6 +91,7 @@
         <div class="row" id="actions"></div>
       </div>
       <div class="row" id="papers"></div>
+      <div id="evidence" hidden><h2>หลักฐานการจอง</h2><div class="row" id="files"></div></div>
       <details>
         <summary>แก้ไขข้อมูลคำขอหรือสถานะ</summary>
         <label>สถานะ<select name="status"></select></label>
@@ -121,8 +122,16 @@
   </section>
   <p class="help"><a href="manual/#staff" target="_blank" rel="noopener">คู่มือเจ้าหน้าที่</a></p>
 </main>
+<dialog id="viewer" aria-labelledby="fileName">
+  <div class="tools"><div><b id="fileName"></b><span id="fileCount"></span></div>
+    <button id="filePrev" aria-label="ไฟล์ก่อนหน้า">‹</button><button id="fileNext" aria-label="ไฟล์ถัดไป">›</button>
+    <button id="zoomOut" aria-label="ย่อ">−</button><button id="zoomIn" aria-label="ขยาย">+</button>
+    <button id="fileSave">ดาวน์โหลด</button><button id="fileClose" class="primary">ปิด</button></div>
+  <div id="sheet" tabindex="0"></div>
+</dialog>
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script src="staff.js"></script>
+<script src="viewer.js"></script>
 </body>
 </html>
