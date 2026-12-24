@@ -13,7 +13,7 @@ fieldset{border:0;margin:0;padding:0}
 .in,main{max-width:1760px;margin:0 auto;padding-inline:clamp(24px,2.4vw,48px)}
 
 /* แถบบน */
-header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:5}
+header{transition:background .2s;background:var(--navy);color:#fff;position:sticky;top:0;z-index:5}
 header .in{display:flex;align-items:center;gap:14px;min-height:72px}
 .logo{height:48px;width:52px;object-fit:contain;background:#fff;border-radius:10px;padding:3px}
 .brand{white-space:nowrap;flex:none}
@@ -31,22 +31,24 @@ nav:not([hidden])+.me{margin-left:0}
 .me button,.me .button{background:none;color:#fff;border-color:rgba(255,255,255,.45);min-height:40px;padding:4px 14px;white-space:nowrap}
 
 /* แถบสรุป */
-/* ภาพแบนเนอร์อยู่ครึ่งขวาและจางเข้าหาสีพื้น ข้อความอยู่ครึ่งซ้าย จึงเห็นภาพครบและตัวหนังสืออ่านง่าย */
-.hero{background:var(--navy);color:#fff;position:relative;overflow:hidden}
-.banner{position:absolute;right:0;top:0;width:54vw;height:100%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 24%)}
-.hero .in{position:relative;display:flex;flex-direction:column;justify-content:center;gap:22px;min-height:min(20.25vw,430px);padding-block:26px}
-.hero .in>*{width:min(560px,42vw)}
+/* ภาพอยู่ด้านขวาและจางเข้าหาสีพื้น แบนเนอร์เลื่อนขึ้นไปอยู่ใต้แถบบน ท้องฟ้าที่ต่อไว้ในไฟล์ภาพอยู่หลังเมนูพอดี */
+:root{--bar:72px;--pic:min(72vw,1500px)}
+.hero{background:var(--navy);color:#fff;position:relative;overflow:hidden;margin-top:calc(-1*var(--bar))}
+.hero::before{content:"";position:absolute;z-index:1;inset:0 0 auto;height:150px;background:linear-gradient(rgba(11,37,89,.88),rgba(11,37,89,.72) 42%,transparent)}
+.banner{position:absolute;right:0;top:0;width:var(--pic);height:100%;object-fit:cover;object-position:100% 100%;mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.35) 10%,#000 26%)}
+.hero .in{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:20px;min-height:calc(var(--pic)*.3067 + var(--bar));padding-block:calc(var(--bar) + 16px) 24px}
+.hero .in>*{width:calc(30vw - 24px);max-width:470px}
+:root:not(.scrolled) body:has(.hero:not([hidden])) header{background:none}
 .hero h1{color:#fff;font-size:34px}
 .hero p{color:#cfdaf4;margin:0}
 .hero #start{display:none}
 .hero+main{padding-top:28px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px}
-.hero .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(min-width:941px) and (max-width:1279px){.hero .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hero .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 .kpi{background:var(--card);border-radius:14px;padding:12px 16px}
 .kpi b{display:block;font-size:30px;line-height:1.2;color:var(--navy);font-variant-numeric:tabular-nums}
 .kpi span{font-size:14px;color:var(--mut)}
-.hero .kpi{background:rgba(255,255,255,.12)}
+.hero .kpi{background:rgba(52,80,140,.82)}
 .hero .kpi b,.hero .kpi span{color:#fff}
 .hero .kpi.free b{color:#8ff0b7}
 .hero .kpi.busy b{color:#ffc278}
@@ -260,7 +262,9 @@ nav svg{flex:none}
   nav button,nav button.on,nav button:hover{flex:1;flex-direction:column;gap:2px;min-height:54px;padding:4px 2px;font-size:12.5px;background:none;color:var(--mut)}
   nav button.on{color:var(--royal)}
   nav svg{width:24px;height:24px}
-  .banner{position:static;display:block;width:100%;height:auto;mask-image:none}
+  :root{--bar:60px;--pic:100vw}
+  .hero::before{height:96px}
+  .banner{position:static;display:block;height:calc(30.67vw + var(--bar));mask-image:none}
   .hero .in{display:block;min-height:0;padding:16px 16px 20px}
   .hero .in>*{width:auto}
   .hero h1{font-size:26px}
