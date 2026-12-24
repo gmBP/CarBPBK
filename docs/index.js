@@ -1,6 +1,6 @@
 const DOMAIN = 'bp-school.ac.th';
 const KEY = 'carbooking-user';
-let user = null; // { email, name, position, department, phone }
+let user = null; // { email, name, position, department, phone, docs } docs = รหัสเปิดเอกสารของคำขอที่ส่งจากเครื่องนี้ { เลขที่: รหัส }
 
 // บางเบราว์เซอร์ปิด localStorage (เช่น โหมดส่วนตัว) ระบบยังต้องใช้ได้ แค่จำไม่ได้
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
@@ -122,7 +122,7 @@ async function refresh() {
       <div class="mut">เลขที่ ${esc(r.no)}</div>
       <div class="mut">${esc(when(r))}<br>${esc(r.vehicle || 'ขอ' + r.vehicleType)}${r.driver ? ' · ' + esc(r.driver) : ''}</div>
       ${timeline(r.steps)}
-      ${r.steps[3].state === 'done' ? `<div class="row"><button data-doc="${esc(r.no)}">ส่งเอกสาร บท.04 เข้าอีเมลของฉัน</button></div>` : ''}
+      ${r.steps[3].state === 'done' ? `<div class="row">${(user.docs || {})[r.no] ? `<a class="button primary" target="_blank" rel="noopener" href="${esc(pageLink('doc.html', r.no, user.docs[r.no]))}">ดาวน์โหลด บท.04 (PDF)</a>` : ''}<button data-doc="${esc(r.no)}">ส่ง บท.04 เข้าอีเมลของฉัน</button></div>` : ''}
       ${r.staffNote ? '<div>หมายเหตุ: ' + esc(r.staffNote) + '</div>' : ''}
     </div>`).join('') || '<p>ยังไม่มีคำขอ กด "ขอใช้รถ" เพื่อเริ่ม</p>';
   } catch (e) {
@@ -219,7 +219,7 @@ $('#request').onsubmit = (e) => {
   busy(e.submitter, async () => {
     const res = await call('submitRequest', { ...f, email: user.email, name: user.name, policy: $('#policy').checked,
       signature: signed ? pad.toDataURL('image/png') : '', files: await attachments() });
-    user = { ...user, position: f.position, department: f.department, phone: f.phone };
+    user = { ...user, position: f.position, department: f.department, phone: f.phone, docs: { ...user.docs, ...(res.docKey && { [res.no]: res.docKey }) } };
     remember();
     boards = {};
     e.target.reset();

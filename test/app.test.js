@@ -59,7 +59,7 @@ test('ข้อความในอีเมล HTML ถูก escape', () => {
 test('อีเมลส่งไม่ได้ คำขอยังถูกบันทึกและแจ้งผู้ใช้', () => {
   const app = createApp();
   app.mailDown = true;
-  assert.deepEqual(app.run('submitRequest', booking()), { no: '001/2570', mailed: false });
+  assert.equal(app.run('submitRequest', booking()).mailed, false);
   assert.equal(mine(app).length, 1);
 });
 
@@ -94,7 +94,11 @@ test('ข้อมูลเสียหรือข้อผิดพลาด�
 
 test('ส่งคำขอ: ได้เลขที่ และอีเมลเป็นการแจ้งเตือน ไม่มีลิงก์แก้ไข', () => {
   const app = createApp();
-  assert.deepEqual(app.run('submitRequest', booking({ email: 'Teacher@BP-school.ac.th ' })), { no: '001/2570', mailed: true });
+  const sent = app.run('submitRequest', booking({ email: 'Teacher@BP-school.ac.th ' }));
+  assert.equal(sent.no, '001/2570');
+  assert.equal(sent.mailed, true);
+  assert.equal(app.run('getDocument', sent.no, sent.docKey).no, '001/2570', 'เครื่องที่ส่งคำขอเปิดเอกสารได้');
+  assert.equal(JSON.stringify(mine(app)).includes(sent.docKey), false, 'การพิมพ์อีเมลอย่างเดียวต้องไม่ได้รหัสเอกสาร');
   assert.deepEqual(app.mail.map((m) => m.to), [ME, OWNER]);
   assert.match(app.mail[0].body, /ติดต่อเจ้าหน้าที่/);
   assert.doesNotMatch(app.mail[0].body + app.mail[0].htmlBody, /edit=|href=/);
