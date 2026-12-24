@@ -40,7 +40,7 @@ function documentHtml(r) {
     <hr>
     ${line(k('เรียน'), 'ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง')}
     <div class="first">${line('ข้าพเจ้า', u(r.name), 'ตำแหน่ง', u(r.position))}</div>
-    ${line('สังกัด', u(r.department), 'ติดต่อ', u(r.phone))}
+    ${line('สังกัด', u(r.department, 'wide'), 'ติดต่อ', u(r.phone))}
     ${line('ขออนุญาตใช้รถยนต์ของโรงเรียนไปราชการที่', u(r.destination, 'wrap'))}
     ${line('เพื่อ', u(r.purpose, 'wrap'))}
     ${line('โดยเดินทางออกจากโรงเรียนในวันที่', u(long(r.startDate), 'c'), 'เวลา', u(time(r.startTime), 'c'))}

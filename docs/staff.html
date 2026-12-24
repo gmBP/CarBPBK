@@ -52,10 +52,9 @@
       <form id="booking" class="card">
         <h1>จองรถโดยเจ้าหน้าที่</h1>
         <p class="mut">จองให้ตัวเอง หรือเปลี่ยนชื่อและอีเมลเพื่อจองแทนผู้อื่น คำขอยังต้องผ่านการอนุมัติตามขั้นตอน</p>
-        <div class="grid">
-          <label>ชื่อ-สกุลผู้ขอใช้รถ<input name="name" maxlength="100" required></label>
-          <label>อีเมลผู้ขอใช้รถ<input name="email" type="email" required></label>
-        </div>
+        <h2>ผู้ขอใช้รถ</h2>
+        <div id="bookName"></div>
+        <label>อีเมล<input name="email" type="email" required></label>
         <div id="bookFields"></div>
         <div class="grid">
           <label>รถที่จัดให้<select name="vehicle"></select></label>

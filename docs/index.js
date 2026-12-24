@@ -1,6 +1,6 @@
 const DOMAIN = 'bp-school.ac.th';
 const KEY = 'carbooking-user';
-let user = null; // { email, name, position, department, phone, docs } docs = รหัสเปิดเอกสารของคำขอที่ส่งจากเครื่องนี้ { เลขที่: รหัส }
+let user = null; // { email, name, title, position, department, phone, docs } docs = รหัสเปิดเอกสารของคำขอที่ส่งจากเครื่องนี้ { เลขที่: รหัส }
 
 // บางเบราว์เซอร์ปิด localStorage (เช่น โหมดส่วนตัว) ระบบยังต้องใช้ได้ แค่จำไม่ได้
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
@@ -132,6 +132,7 @@ async function refresh() {
 }
 
 $('#fields').innerHTML = tripFields();
+$('#nameFields').innerHTML = nameFields();
 $('nav').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { message(''); tab(b.dataset.tab); } };
 $('#start').onclick = () => tab('new');
 $('#day').onclick = (e) => { if (e.target.dataset.day) { day = moveDay(day, Number(e.target.dataset.day)); board(); } };
@@ -145,9 +146,10 @@ $('#switch').onclick = () => { forget(); user = null; $('#enter').reset(); $('#r
 
 function setUser(f) {
   const email = f.email.trim().toLowerCase();
-  const error = !email.endsWith('@' + DOMAIN) ? 'กรุณาใช้อีเมลโรงเรียนที่ลงท้ายด้วย @' + DOMAIN : !f.name.trim() ? 'กรุณากรอกชื่อ-สกุล' : '';
+  const error = !email.endsWith('@' + DOMAIN) ? 'กรุณาใช้อีเมลโรงเรียนที่ลงท้ายด้วย @' + DOMAIN : '';
   if (error) { message(error, true); return false; }
-  user = { email, name: f.name.trim() };
+  // คนเดิมที่กลับมาเพิ่มคำนำหน้า ต้องไม่เสียข้อมูลที่จำไว้
+  user = { ...(user && user.email === email && user), email, name: f.name, title: f.title };
   remember();
   return true;
 }
@@ -231,4 +233,11 @@ $('#request').onsubmit = (e) => {
 };
 
 user = load();
-if (user) enter(); else { render(); ask(); }
+if (user && !user.title) user.title = splitName(user.name).title;
+if (user && user.title) enter();
+else {
+  if (user) fillForm($('#enter'), { email: user.email, ...splitName(user.name) }); // จำไว้ก่อนมีช่องคำนำหน้า
+  render();
+  ask();
+  if (user) message('กรุณาเลือกคำนำหน้าชื่อ เพื่อให้เอกสาร บท.04 ถูกต้อง');
+}
