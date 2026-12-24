@@ -54,7 +54,7 @@ function documentHtml(r) {
     ${opinion('ความเห็นหัวหน้างานยานพาหนะ', 'เห็นควรพิจารณา<br>' + headText, head)}
     ${opinion('ความเห็นรองผู้อำนวยการกลุ่มการบริหารทั่วไป', 'เห็นควรพิจารณา<br>' + verdict(deputy, r.staffNote), deputy)}
     ${opinion('ความเห็นชอบของผู้อำนวยการโรงเรียน', verdict(director, r.staffNote), director)}
-    ${r.approved ? '' : `<div class="draft">ฉบับร่าง ยังไม่อนุมัติครบ (${esc(r.status)})</div>`}
+    ${r.approved ? '' : `<div class="draft">พิมพ์ก่อนอนุมัติครบ (สถานะ: ${esc(r.status)})</div>`}
     <div class="corner"><div class="qr">${qr(location.href)}</div><b>${esc(r.no)}</b></div>`;
 }
 
