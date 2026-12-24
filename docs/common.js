@@ -3,7 +3,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) +
 
 // เรียก Apps Script แบบ text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง preflight ซึ่ง Apps Script ตอบไม่ได้
 async function call(action, ...args) {
-  if (!API_URL) throw new Error('ยังไม่ได้ตั้งค่า API_URL ใน config.js');
+  if (!API_URL) throw new Error('ระบบกำลังติดตั้ง ยังส่งคำขอไม่ได้ในขณะนี้') /* ใส่ลิงก์ /exec ใน config.js */;
   let out;
   try {
     const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, args }), credentials: 'omit' });
