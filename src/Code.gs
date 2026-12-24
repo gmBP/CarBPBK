@@ -11,6 +11,7 @@ function actions_() {
     // ผู้ที่มีลิงก์ลับของเอกสารหรือใบสั่งงาน
     getDocument: getDocument_, getJob: getJob_, reportJob: reportJob_,
     // เจ้าหน้าที่
+    staffSignIn: staffSignIn_, staffChangePassword: staffChangePassword_, staffSetPassword: staffSetPassword_,
     staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
     staffLoad: staffLoad_, staffBook: staffBook_, staffSave: staffSave_, staffDelete: staffDelete_, staffRestore: staffRestore_, staffFile: staffFile_, staffSaveTable: staffSaveTable_,
   };
@@ -140,19 +141,90 @@ function getBoard_(month) {
   return { fleet: fleet_(), bookings: bookings };
 }
 
-// ---------- เข้าส่วนเจ้าหน้าที่ด้วยรหัสทางอีเมล ----------
+// ---------- เข้าส่วนเจ้าหน้าที่ด้วยรหัสผ่าน (รหัสทางอีเมลใช้ตั้งครั้งแรกหรือเมื่อลืม) ----------
+//
+// หน้าเว็บแปลงรหัสผ่านเป็น key ด้วย PBKDF2 ก่อนส่ง ที่นี่จึงไม่เคยเห็นรหัสผ่านจริง
+// เก็บเฉพาะ HMAC ของ key กับ salt สุ่มรายคน ใน Script Properties ไม่เก็บในชีต เพราะมีคนเปิดชีตได้มากกว่า
 
 const CODE_MINUTES = 10;
 const CODE_TRIES = 5;
 const SESSION_HOURS = 12;
+const REMEMBER_HOURS = 30 * 24;
+const PASSWORD_TRIES = 5;
+const LOCK_MINUTES = 15;
 
 function staff_() { return readRows_('staff').map((x) => x[0].toLowerCase()).filter(String); }
 function editors_() { return readRows_('staff').filter((x) => x[0] && x[2] !== VIEWER).map((x) => x[0].toLowerCase()); }
 
-/** ส่งรหัสเฉพาะอีเมลในรายชื่อเจ้าหน้าที่ อีเมลอื่นแจ้งทันทีว่าเข้าไม่ได้ */
-function staffRequestCode_(value) {
+/** ผู้ดูแลระบบคือเจ้าของ Apps Script คนเดียวที่ตั้งรหัสผ่านให้ผู้อื่นได้ */
+function isOwner_(email) { return email === Session.getEffectiveUser().getEmail().toLowerCase(); }
+
+/** อีเมลนอกรายชื่อเจ้าหน้าที่ แจ้งทันทีว่าเข้าไม่ได้ */
+function checkStaffEmail_(value) {
   const email = checkEmail_(value);
   if (staff_().indexOf(email) < 0) throw userError_('อีเมลนี้ไม่มีสิทธิ์เข้าส่วนเจ้าหน้าที่ หากต้องการใช้งาน กรุณาติดต่อผู้ดูแลระบบ');
+  return email;
+}
+
+/** { salt, hash, given } given = ผู้ดูแลตั้งให้ เจ้าตัวยังไม่ได้เปลี่ยน ถ้ายังไม่มีรหัสผ่านคืน null */
+function password_(email) { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PASSWORD ' + email)); }
+function passwordHash_(email, salt, key) { return sign_(['password', email, salt, key].join('|')); }
+
+function savePassword_(email, key, given) {
+  if (!/^[0-9a-f]{64}$/.test(key)) throw userError_('รหัสผ่านไม่ถูกต้อง กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง');
+  const salt = Utilities.getUuid();
+  PropertiesService.getScriptProperties().setProperty('PASSWORD ' + email, JSON.stringify({ salt: salt, hash: passwordHash_(email, salt, key), given: !!given }));
+  CacheService.getScriptCache().remove('tries-' + email);
+}
+
+/** ตรวจรหัสผ่าน ผิดครบ 5 ครั้งต้องรอ 15 นาที */
+function checkPassword_(email, key) {
+  const cache = CacheService.getScriptCache();
+  // ล็อกเพื่อให้นับจำนวนครั้งที่ลองได้ถูกต้องแม้ยิงเข้ามาพร้อมกัน
+  withLock_(() => {
+    const saved = password_(email);
+    if (!saved) throw userError_('ยังไม่ได้ตั้งรหัสผ่านสำหรับอีเมลนี้ กรุณากด "ตั้งรหัสผ่านครั้งแรก หรือลืมรหัสผ่าน"');
+    const tries = Number(cache.get('tries-' + email)) || 0;
+    if (tries >= PASSWORD_TRIES) throw userError_('ใส่รหัสผ่านผิดหลายครั้ง กรุณารอ ' + LOCK_MINUTES + ' นาที หรือกด "ลืมรหัสผ่าน"');
+    if (passwordHash_(email, saved.salt, String(key)) !== saved.hash) {
+      cache.put('tries-' + email, String(tries + 1), LOCK_MINUTES * 60);
+      throw userError_('รหัสผ่านไม่ถูกต้อง');
+    }
+    cache.remove('tries-' + email);
+  });
+}
+
+// ผูกกับ salt ของรหัสผ่าน เมื่อรหัสผ่านเปลี่ยน เครื่องที่เคยเข้าไว้จะใช้ต่อไม่ได้
+function sessionSign_(email, expires) { return sign_(['session', email, expires, (password_(email) || { salt: '' }).salt].join('|')); }
+function newSession_(email, remember) {
+  const expires = Date.now() + (remember ? REMEMBER_HOURS : SESSION_HOURS) * 3600000;
+  return { email: email, token: [email, expires, sessionSign_(email, expires)].join('|') };
+}
+
+function staffSignIn_(value, key, remember) {
+  const email = checkStaffEmail_(value);
+  checkPassword_(email, key);
+  return newSession_(email, remember === true);
+}
+
+function staffChangePassword_(token, key, newKey, remember) {
+  const email = requireStaff_(token);
+  checkPassword_(email, key);
+  savePassword_(email, newKey);
+  return newSession_(email, remember === true);
+}
+
+function staffSetPassword_(token, value, newKey) {
+  const who = requireStaff_(token);
+  if (!isOwner_(who)) throw userError_('เฉพาะผู้ดูแลระบบที่ตั้งรหัสผ่านให้ผู้อื่นได้');
+  const email = checkStaffEmail_(value);
+  if (email === who) throw userError_('กรุณาเปลี่ยนรหัสผ่านของตัวเองที่ปุ่ม "เปลี่ยนรหัสผ่าน"');
+  savePassword_(email, newKey, true);
+  withLock_(() => logHistory_('-', who, 'ตั้งรหัสผ่านเจ้าหน้าที่', email));
+}
+
+function staffRequestCode_(value) {
+  const email = checkStaffEmail_(value);
   const cache = CacheService.getScriptCache();
   if (cache.get('wait-' + email)) throw userError_('เพิ่งส่งรหัสไปที่อีเมลนี้ กรุณารอ 1 นาทีก่อนขอรหัสใหม่');
   const challenge = Utilities.getUuid();
@@ -166,7 +238,8 @@ function staffRequestCode_(value) {
   return challenge;
 }
 
-function staffVerifyCode_(challenge, code) {
+/** newKey คือรหัสผ่านใหม่ที่ตั้งพร้อมกับการยืนยันอีเมล */
+function staffVerifyCode_(challenge, code, newKey, remember) {
   const key = 'code-' + String(challenge);
   const cache = CacheService.getScriptCache();
   // ล็อกเพื่อให้นับจำนวนครั้งที่ลองได้ถูกต้องแม้ยิงเข้ามาพร้อมกัน
@@ -179,8 +252,8 @@ function staffVerifyCode_(challenge, code) {
     return '';
   });
   if (!email) throw userError_('รหัสไม่ถูกต้องหรือหมดอายุ ถ้าลองหลายครั้งแล้ว กรุณาขอรหัสใหม่');
-  const expires = Date.now() + SESSION_HOURS * 3600000;
-  return { email: email, token: [email, expires, sign_(email + '|' + expires)].join('|') };
+  if (newKey) savePassword_(email, newKey);
+  return Object.assign(newSession_(email, remember === true), { passwordSaved: !!newKey });
 }
 
 function sign_(text) {
@@ -192,7 +265,7 @@ function sign_(text) {
 /** คืนอีเมลเจ้าหน้าที่ ตรวจรายชื่อทุกครั้ง ลบชื่อออกจากชีตแล้วใช้ต่อไม่ได้ทันที */
 function requireStaff_(token, toEdit) {
   const [email, expires, signature] = String(token).split('|');
-  if (!signature || !(Number(expires) > Date.now()) || sign_(email + '|' + expires) !== signature || staff_().indexOf(email) < 0) {
+  if (!signature || !(Number(expires) > Date.now()) || sessionSign_(email, expires) !== signature || staff_().indexOf(email) < 0) {
     throw Object.assign(userError_('กรุณาเข้าส่วนเจ้าหน้าที่อีกครั้ง'), { signIn: true });
   }
   if (toEdit && editors_().indexOf(email) < 0) throw userError_('บัญชีนี้ดูได้อย่างเดียว');
@@ -202,7 +275,9 @@ function requireStaff_(token, toEdit) {
 // ---------- เจ้าหน้าที่ ----------
 
 function staffLoad_(token) {
-  const canEdit = editors_().indexOf(requireStaff_(token)) >= 0;
+  const who = requireStaff_(token);
+  const canEdit = editors_().indexOf(who) >= 0;
+  const mine = password_(who);
   const bookedBy = {};
   const deletion = {};
   readRows_('history').forEach((h) => {
@@ -214,6 +289,9 @@ function staffLoad_(token) {
     canEdit: canEdit,
     canBook: canEdit, // หน้าเว็บซ่อนเมนูจองรถถ้าไม่มีค่านี้ คือยังไม่ได้ deploy โค้ดที่มี staffBook
     canDelete: canEdit,
+    password: mine ? (mine.given ? 'given' : 'own') : 'none',
+    // ผู้ดูแลเห็นว่าใครมีรหัสผ่านแล้ว คนอื่นไม่ได้ค่านี้และหน้าเว็บจะไม่แสดงปุ่มตั้งรหัสผ่าน
+    passwords: isOwner_(who) ? staff_().filter((x) => password_(x)) : null,
     requests: rows.filter((r) => r.status !== DELETED).map((r) => Object.assign({}, r, {
       files: files_(r).map((f) => f.name),
       bookedBy: bookedBy[r.no] || '',

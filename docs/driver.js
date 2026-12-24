@@ -22,9 +22,9 @@ function show(j) {
 
 $('#job').onsubmit = (e) => {
   e.preventDefault();
-  busy(e.submitter, async () => {
+  saving('กำลังบันทึก: ' + e.submitter.textContent, async () => {
     show(await call('reportJob', no, key, e.target.dataset.stage, readForm(e.target)));
-    message('บันทึกแล้ว');
+    return 'บันทึกแล้ว';
   });
 };
 call('getJob', no, key).then(show, (e) => message(e.message, true));

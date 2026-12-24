@@ -12,22 +12,29 @@
 <body>
 <header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>ระบบขอใช้รถโรงเรียน</b><span>ส่วนเจ้าหน้าที่</span></div>
   <nav hidden aria-label="เมนูหลัก"><button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>ภาพรวม</button><button data-tab="book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>จองรถ</button><button data-tab="queue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5"/></svg>คำขอ</button><button data-tab="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 11h16M9 3v5M15 3v5"/></svg>ปฏิทิน</button><button data-tab="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>รายงาน</button><button data-tab="tables"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>ข้อมูลหลัก</button></nav>
-  <div class="me"><span id="who"></span><button id="signout" hidden>ออกจากระบบ</button></div></div></header>
+  <div class="me"><span id="who"></span><button id="changePassword" aria-label="เปลี่ยนรหัสผ่าน" hidden>รหัสผ่าน</button><button id="signout" hidden>ออกจากระบบ</button></div></div></header>
 <div class="hero" id="hero" hidden><div class="in"><div><h1>ภาพรวมวันนี้</h1><p id="todayName"></p></div><div class="kpis" id="kpis"></div></div></div>
 <main>
   <div id="msg" role="status" hidden></div>
   <form id="ask" class="card login" hidden>
     <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
     <h1>เข้าส่วนเจ้าหน้าที่</h1>
-    <p>ระบบจะส่งรหัส 8 หลักไปที่อีเมลของท่าน ใช้ได้เฉพาะอีเมลในรายชื่อเจ้าหน้าที่</p>
-    <label>อีเมลเจ้าหน้าที่<input name="email" type="email" autocomplete="email" required></label>
-    <button class="primary big">ส่งรหัส</button>
+    <p>ใช้ได้เฉพาะอีเมลในรายชื่อเจ้าหน้าที่</p>
+    <label>อีเมลเจ้าหน้าที่<input name="email" type="email" autocomplete="username" required></label>
+    <label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required></label>
+    <label class="check"><input name="remember" type="checkbox" value="yes"><span>จำไว้ในเครื่องนี้ 30 วัน (เฉพาะเครื่องส่วนตัว)</span></label>
+    <button class="primary big">เข้าใช้งาน</button>
+    <button type="button" class="big" id="forgot">ตั้งรหัสผ่านครั้งแรก หรือลืมรหัสผ่าน</button>
     <p class="mut"><a href="./">กลับหน้าขอใช้รถ</a></p>
   </form>
   <form id="verify" class="card login" hidden>
-    <h1>กรอกรหัสจากอีเมล</h1>
-    <label>รหัส 8 หลัก<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
-    <div class="row"><button class="primary">เข้าใช้งาน</button><button type="button" id="again">ใช้อีเมลอื่นหรือขอรหัสใหม่</button></div>
+    <h1>ตั้งรหัสผ่าน</h1>
+    <p>กรอกรหัสที่ส่งไปทางอีเมล แล้วตั้งรหัสผ่านสำหรับใช้ครั้งต่อไป</p>
+    <label>รหัส 8 หลักจากอีเมล<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
+    <label>รหัสผ่านใหม่<input name="password" type="password" autocomplete="new-password" required></label>
+    <label>รหัสผ่านใหม่อีกครั้ง<input name="confirm" type="password" autocomplete="new-password" required></label>
+    <p class="mut">อย่างน้อย 8 ตัว มีทั้งตัวอักษรและตัวเลข</p>
+    <div class="row"><button class="primary">ตั้งรหัสผ่านและเข้าใช้งาน</button><button type="button" id="again">ใช้อีเมลอื่นหรือขอรหัสใหม่</button></div>
   </form>
   <div id="home" hidden>
     <div class="work">
@@ -122,6 +129,16 @@
   </section>
   <p class="help"><a href="manual/#staff" target="_blank" rel="noopener">คู่มือเจ้าหน้าที่</a></p>
 </main>
+<dialog id="passwordBox" class="box" aria-labelledby="passwordTitle"><form id="passwordForm">
+  <h2 id="passwordTitle"></h2>
+  <p id="passwordNote"></p>
+  <label>รหัสผ่านปัจจุบัน<input name="current" type="password" autocomplete="current-password" required></label>
+  <label>รหัสผ่านใหม่<input name="password" autocomplete="new-password" required></label>
+  <label>รหัสผ่านใหม่อีกครั้ง<input name="confirm" type="password" autocomplete="new-password" required></label>
+  <p class="mut">อย่างน้อย 8 ตัว มีทั้งตัวอักษรและตัวเลข</p>
+  <p id="passwordError" role="alert"></p>
+  <div class="row"><button type="button" id="passwordCancel">ยกเลิก</button><button class="primary grow">บันทึกรหัสผ่าน</button></div>
+</form></dialog>
 <dialog id="viewer" aria-labelledby="fileName">
   <div class="tools"><div><b id="fileName"></b><span id="fileCount"></span></div>
     <button id="filePrev" aria-label="ไฟล์ก่อนหน้า">‹</button><button id="fileNext" aria-label="ไฟล์ถัดไป">›</button>

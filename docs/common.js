@@ -9,7 +9,7 @@ async function call(action, ...args) {
     const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, args }), credentials: 'omit' });
     out = await res.json();
   } catch (e) {
-    throw new Error('ติดต่อระบบไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง');
+    throw Object.assign(new Error('ติดต่อระบบไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง'), { offline: true });
   }
   if (out.error) throw Object.assign(new Error(out.error), { signIn: out.signIn });
   return out.data;
@@ -28,6 +28,70 @@ async function busy(button, work) {
   button.disabled = true;
   message('');
   try { await work(); } catch (e) { message(e.message, true); } finally { button.disabled = false; }
+}
+
+/**
+ * หน้าต่างกลางจอระหว่างส่งหรือบันทึกข้อมูล กดอย่างอื่นไม่ได้จนกว่าจะเสร็จ
+ * work(step) คืนข้อความสำเร็จ หรือ { text, bad, stay } (stay = ค้างไว้จนกดตกลง) ถ้าไม่คืนอะไร หน้าต่างจะปิดทันที
+ * step(ข้อความ, ถึงกี่เปอร์เซ็นต์) แจ้งขั้นที่กำลังทำ
+ *
+ * Apps Script ไม่บอกความคืบหน้าระหว่างทำงาน ตัวเลขในแต่ละขั้นจึงเป็นค่าประมาณที่เข้าใกล้ปลายขั้นแต่ไม่ถึง
+ * จะขึ้น 100% เมื่อระบบตอบกลับว่าสำเร็จแล้วเท่านั้น
+ */
+let popup;
+async function saving(label, work, { retrySafe } = {}) {
+  if (!popup) {
+    popup = document.createElement('dialog');
+    popup.id = 'saving';
+    popup.setAttribute('aria-labelledby', 'savingText');
+    popup.innerHTML = '<div class="face" aria-hidden="true"></div><h2 id="savingText" role="status"></h2><p id="savingNote"></p><progress max="100"></progress><button type="button" class="primary">ตกลง</button>';
+    document.body.append(popup);
+    popup.querySelector('button').onclick = () => popup.close();
+  }
+  const [face, bar, ok] = ['.face', 'progress', 'button'].map((s) => popup.querySelector(s));
+  let at = 0, to = 0, from = 0, started = 0;
+  const draw = () => { bar.value = at; face.textContent = Math.floor(at) + '%'; };
+  const step = (text, until) => { $('#savingText').textContent = text; from = at; to = until; started = Date.now(); };
+  const timer = setInterval(() => { at = from + (to - from) * 0.97 * (1 - Math.exp((started - Date.now()) / 2500)); draw(); }, 100);
+  const stay = (e) => { if (e.type !== 'keydown' || e.key === 'Escape') e.preventDefault(); }; // ปุ่ม Esc และการปิดหน้าเว็บ
+  const again = () => { if (!popup.open) popup.showModal(); }; // เบราว์เซอร์ยอมให้ปิดได้ถ้ากดย้อนกลับซ้ำ จึงเปิดคืน
+  const finish = (kind, title, note) => {
+    popup.className = kind;
+    face.textContent = kind === 'done' ? '✓' : '!';
+    $('#savingText').textContent = title;
+    $('#savingNote').textContent = note;
+    bar.hidden = true;
+    ok.hidden = false;
+    ok.focus();
+  };
+  clearTimeout(saving.closing);
+  message('');
+  popup.className = '';
+  bar.hidden = false;
+  ok.hidden = true;
+  $('#savingNote').textContent = 'กรุณารอสักครู่ อย่าปิดหน้านี้';
+  step(label, 95);
+  draw();
+  for (const type of ['cancel', 'keydown']) popup.addEventListener(type, stay);
+  popup.addEventListener('close', again);
+  addEventListener('beforeunload', stay);
+  if (!popup.open) popup.showModal();
+  let result, error;
+  try { result = await work(step); } catch (e) { error = e; }
+  clearInterval(timer);
+  for (const type of ['cancel', 'keydown']) popup.removeEventListener(type, stay);
+  popup.removeEventListener('close', again);
+  removeEventListener('beforeunload', stay);
+  if (error) {
+    const text = error.message + (error.offline && !retrySafe ? '\nรายการนี้อาจบันทึกไปแล้ว กรุณาตรวจรายการก่อนกดซ้ำ' : '');
+    message(text, true);
+    return finish('failed', 'ไม่สำเร็จ', text);
+  }
+  if (!result) return popup.close();
+  const { text, bad, stay: keep } = typeof result === 'string' ? { text: result } : result;
+  message(text, bad);
+  finish('done', '100% สำเร็จ', text);
+  if (!bad && !keep) saving.closing = setTimeout(() => popup.close(), 2500);
 }
 
 const MAIL_FAILED = '\nแต่ส่งอีเมลแจ้งไม่สำเร็จ กรุณาติดต่อเจ้าหน้าที่';
