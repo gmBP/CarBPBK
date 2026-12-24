@@ -51,11 +51,47 @@ function submitRequest_(input) {
 /** อีเมลที่พิมพ์ไม่ใช่การยืนยันตัวตน จึงส่งกลับเฉพาะข้อมูลที่จำเป็น ไม่มีเบอร์โทร */
 function getMyRequests_(email) {
   const mine = checkEmail_(email);
+  const history = readRows_('history');
   return allRequests_().filter((r) => r.email === mine).reverse().map((r) => {
     const o = {};
     ['no', 'status', 'destination', 'startDate', 'startTime', 'endDate', 'endTime', 'vehicleType', 'vehicle', 'driver', 'staffNote']
       .forEach((k) => { o[k] = r[k]; });
+    o.steps = steps_(r, history.filter((h) => h[1] === r.no));
     return o;
+  });
+}
+
+const STEPS = ['ส่งคำขอ', 'หัวหน้างาน', 'รอง ผอ.', 'ผอ.', 'เดินทาง', 'ปิดงาน'];
+// จำนวนขั้นที่ผ่านแล้วของแต่ละสถานะ
+const STEPS_DONE = {
+  [STATUS.HEAD]: 1, [STATUS.DEPUTY]: 2, [STATUS.DIRECTOR]: 3, [STATUS.APPROVED]: 4, [STATUS.TRAVELLING]: 4, [STATUS.DONE]: 6,
+};
+
+/** ไทม์ไลน์ของคำขอ วันที่ผ่านแต่ละขั้นและขั้นที่ไม่อนุมัติ/ยกเลิก อ่านจากชีตประวัติ */
+function steps_(r, history) {
+  const dates = [r.createdAt.slice(0, 10)];
+  let done = 1;
+  let stoppedOn = '';
+  const move = (status, date) => {
+    if (!STEPS_DONE[status]) { stoppedOn = date; return; }
+    const next = STEPS_DONE[status];
+    for (let i = done; i < next; i++) dates[i] = date;
+    dates.length = done = next; // ถ้าเจ้าหน้าที่ย้อนสถานะ วันที่ของขั้นหลังต้องหายไปด้วย
+  };
+  const prefix = LABEL.status + ': ';
+  history.forEach((h) => {
+    const line = h[4].split('\n').find((x) => x.startsWith(prefix));
+    if (line) move(line.split(' → ').pop(), h[0].slice(0, 10));
+  });
+  const stopped = !STEPS_DONE[r.status];
+  if (!stopped && STEPS_DONE[r.status] !== done) move(r.status, ''); // มีคนแก้สถานะในชีตโดยตรง จึงไม่รู้วันที่
+  // การไม่อนุมัติเกิดได้ถึงขั้นผู้อำนวยการเท่านั้น
+  if (r.status === STATUS.REJECTED) done = Math.min(done, 3);
+  const waiting = { [STATUS.APPROVED]: 'รอเดินทาง', [STATUS.TRAVELLING]: 'กำลังเดินทาง' }[r.status] || 'กำลังรอ';
+  return STEPS.map((name, i) => {
+    if (i < done) return { name, state: 'done', text: ['ส่งแล้ว', 'ผ่านแล้ว', 'ผ่านแล้ว', 'อนุมัติแล้ว', 'เดินทางแล้ว', 'เสร็จสิ้น'][i], date: dates[i] || '' };
+    if (i > done) return { name, state: 'todo', text: stopped ? '-' : 'ยังไม่ถึง', date: '' };
+    return stopped ? { name, state: 'stop', text: r.status, date: stoppedOn } : { name, state: 'now', text: waiting, date: '' };
   });
 }
 

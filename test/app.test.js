@@ -162,3 +162,31 @@ test('เจ้าหน้าที่แก้ไข: บันทึก แ�
   assert.equal(mine(app)[0].endTime, '17:00');
   assert.throws(() => app.run('staffSave', token, r.no, { ...r, status: 'ไม่อนุมัติ' }), /ระหว่างที่ท่านเปิด/);
 });
+
+test('ไทม์ไลน์: บอกขั้นที่ผ่าน ขั้นที่รอ และวันที่ของแต่ละขั้น', () => {
+  const app = submitted();
+  let token = app.signIn();
+  const show = () => mine(app)[0].steps.map((s) => s.state + ':' + s.text + (s.date && '@' + s.date.slice(5)));
+  const set = (status) => {
+    app.now += 86400000;
+    token = app.signIn();
+    app.run('staffSave', token, '001/2570', { ...app.run('staffLoad', token).requests[0], status });
+  };
+  const day = (n) => new Date(app.now + 7 * 3600000 - n * 86400000).toISOString().slice(5, 10);
+
+  assert.deepEqual(show(), ['done:ส่งแล้ว@' + day(0), 'now:กำลังรอ', 'todo:ยังไม่ถึง', 'todo:ยังไม่ถึง', 'todo:ยังไม่ถึง', 'todo:ยังไม่ถึง']);
+  set('รอรองผู้อำนวยการ');
+  assert.deepEqual(show().slice(0, 3), ['done:ส่งแล้ว@' + day(1), 'done:ผ่านแล้ว@' + day(0), 'now:กำลังรอ']);
+  set('ไม่อนุมัติ');
+  assert.deepEqual(show().slice(1), ['done:ผ่านแล้ว@' + day(1), 'stop:ไม่อนุมัติ@' + day(0), 'todo:-', 'todo:-', 'todo:-']);
+  set('รอหัวหน้างานยานพาหนะ');
+  assert.deepEqual(show().slice(1, 3), ['now:กำลังรอ', 'todo:ยังไม่ถึง']);
+  set('อนุมัติแล้ว รอเดินทาง');
+  assert.deepEqual(show().slice(1), ['done:ผ่านแล้ว@' + day(0), 'done:ผ่านแล้ว@' + day(0), 'done:อนุมัติแล้ว@' + day(0), 'now:รอเดินทาง', 'todo:ยังไม่ถึง']);
+  set('กำลังเดินทาง');
+  assert.equal(show()[4], 'now:กำลังเดินทาง');
+  set('ยกเลิก');
+  assert.equal(show()[4], 'stop:ยกเลิก@' + day(0));
+  set('เสร็จสิ้น');
+  assert.deepEqual(show().slice(3), ['done:อนุมัติแล้ว@' + day(3), 'done:เดินทางแล้ว@' + day(0), 'done:เสร็จสิ้น@' + day(0)]);
+});

@@ -23,6 +23,10 @@ function render() {
   refresh();
 }
 
+// ตัวเลขขั้นตอน พร้อมชื่อขั้น สถานะ และวันที่ใต้ตัวเลข
+const timeline = (steps) => '<ol class="steps">' + steps.map((s, i) => `<li class="${esc(s.state)}"${s.state === 'now' ? ' aria-current="step"' : ''}>
+  <span class="num">${i + 1}</span><b>${esc(s.name)}</b><span class="state">${esc(s.text)}</span>${s.date ? '<span>' + esc(thaiDate(s.date).replace(/ \d+$/, '')) + '</span>' : ''}</li>`).join('') + '</ol>';
+
 async function refresh() {
   const email = user.email;
   $('#list').innerHTML = '<p class="mut">กำลังโหลด…</p>';
@@ -33,6 +37,7 @@ async function refresh() {
       <span class="pill">${esc(r.status)}</span> <span class="mut">เลขที่ ${esc(r.no)}</span>
       <div><b>${esc(r.destination)}</b></div>
       <div class="mut">${esc(when(r))}<br>${esc(r.vehicle || 'ขอ' + r.vehicleType)}${r.driver ? ' · ' + esc(r.driver) : ''}</div>
+      ${timeline(r.steps)}
       ${r.staffNote ? '<div>หมายเหตุ: ' + esc(r.staffNote) + '</div>' : ''}
     </div>`).join('') || '<p>ยังไม่มีคำขอ กด "ขอใช้รถ" เพื่อเริ่ม</p>';
   } catch (e) {
