@@ -31,15 +31,18 @@ nav:not([hidden])+.me{margin-left:0}
 .me button,.me .button{background:none;color:#fff;border-color:rgba(255,255,255,.45);min-height:40px;padding:4px 14px;white-space:nowrap}
 
 /* แถบสรุป */
-.hero{background:linear-gradient(180deg,var(--navy),#143a8c);color:#fff;padding:30px 0 74px}
-.hero .in{display:flex;gap:32px;align-items:center;justify-content:space-between}
+/* ภาพแบนเนอร์อยู่ครึ่งขวาและจางเข้าหาสีพื้น ข้อความอยู่ครึ่งซ้าย จึงเห็นภาพครบและตัวหนังสืออ่านง่าย */
+.hero{background:var(--navy);color:#fff;position:relative;overflow:hidden}
+.banner{position:absolute;right:0;top:0;width:54vw;height:100%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 24%)}
+.hero .in{position:relative;display:flex;flex-direction:column;justify-content:center;gap:22px;min-height:min(20.25vw,430px);padding-block:26px}
+.hero .in>*{width:min(560px,42vw)}
 .hero h1{color:#fff;font-size:34px}
 .hero p{color:#cfdaf4;margin:0}
 .hero #start{display:none}
 .hero+main{padding-top:28px}
-.hero:not([hidden])+main{margin-top:-46px;padding-top:0}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px}
-.hero .kpis{grid-template-columns:repeat(4,minmax(112px,1fr))}
+.hero .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(min-width:941px) and (max-width:1279px){.hero .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kpi{background:var(--card);border-radius:14px;padding:12px 16px}
 .kpi b{display:block;font-size:30px;line-height:1.2;color:var(--navy);font-variant-numeric:tabular-nums}
 .kpi span{font-size:14px;color:var(--mut)}
@@ -201,7 +204,6 @@ button.big{width:100%;min-height:52px;font-size:17px}
 .steps .stop .state{color:var(--bad);font-weight:700}
 #msg{padding:12px 16px;border-radius:12px;margin-bottom:16px;background:var(--okbg);color:var(--ok);font-weight:500;white-space:pre-line}
 #msg.bad{background:var(--badbg);color:var(--bad)}
-.hero:not([hidden])+main #msg{box-shadow:0 2px 10px rgba(11,37,89,.2)}
 
 /* ส่วนเจ้าหน้าที่ */
 .item{display:block;width:100%;text-align:left;background:var(--card);border:0;border-radius:12px;padding:12px 14px;margin-bottom:10px}
@@ -258,8 +260,9 @@ nav svg{flex:none}
   nav button,nav button.on,nav button:hover{flex:1;flex-direction:column;gap:2px;min-height:54px;padding:4px 2px;font-size:12.5px;background:none;color:var(--mut)}
   nav button.on{color:var(--royal)}
   nav svg{width:24px;height:24px}
-  .hero{padding:22px 0 62px}
-  .hero .in{display:block;padding:0 16px}
+  .banner{position:static;display:block;width:100%;height:auto;mask-image:none}
+  .hero .in{display:block;min-height:0;padding:16px 16px 20px}
+  .hero .in>*{width:auto}
   .hero h1{font-size:26px}
   .hero #start{display:flex;width:100%;margin-top:14px;background:#fff;color:var(--navy);border-color:#fff}
   .hero .kpis{margin-top:16px;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
