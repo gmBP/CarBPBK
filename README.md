@@ -47,7 +47,7 @@ repo นี้เป็นสาธารณะ ห้าม commit ชื่อ
 
 ผู้ที่ถือใบสั่งงานถือว่าเป็นคนขับของงานนั้น เปลี่ยนคนขับแล้ว QR ใบเดิมใช้ไม่ได้ ส่วนผู้ที่มีลิงก์ บท.04 เปิดเอกสารฉบับนั้นได้โดยไม่ต้องเข้าระบบ
 
-`docs/qrcode.js` คือ [qrcode-generator](https://www.npmjs.com/package/qrcode-generator) 2.0.4 (MIT)
+`docs/qrcode.js` คือ [qrcode-generator](https://www.npmjs.com/package/qrcode-generator) 2.0.4 (MIT) และ `docs/pdfjs/` คือ [pdfjs-dist](https://www.npmjs.com/package/pdfjs-dist) 4.10.38 รุ่น legacy (Apache-2.0) ใช้แสดงไฟล์แนบ PDF ในหน้าเจ้าหน้าที่
 
 ## ทดสอบ
 
