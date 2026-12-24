@@ -148,6 +148,7 @@ function getBoard_(month) {
 
 const CODE_MINUTES = 10;
 const CODE_TRIES = 5;
+const CODES_PER_HOUR = 5;
 const SESSION_HOURS = 12;
 const REMEMBER_HOURS = 30 * 24;
 const PASSWORD_TRIES = 5;
@@ -226,9 +227,14 @@ function staffSetPassword_(token, value, newKey) {
 function staffRequestCode_(value) {
   const email = checkStaffEmail_(value);
   const cache = CacheService.getScriptCache();
-  if (cache.get('wait-' + email)) throw userError_('เพิ่งส่งรหัสไปที่อีเมลนี้ กรุณารอ 1 นาทีก่อนขอรหัสใหม่');
+  // กันผู้อื่นพิมพ์อีเมลเจ้าหน้าที่แล้วกดส่งรหัสรัวๆ
+  withLock_(() => {
+    const sent = (JSON.parse(cache.get('sent-' + email)) || []).filter((at) => at > Date.now() - 3600000);
+    if (sent.length && sent[sent.length - 1] > Date.now() - 60000) throw userError_('เพิ่งส่งรหัสไปที่อีเมลนี้ กรุณารอ 1 นาทีก่อนขอรหัสใหม่');
+    if (sent.length >= CODES_PER_HOUR) throw userError_('อีเมลนี้ขอรหัสครบ ' + CODES_PER_HOUR + ' ครั้งใน 1 ชั่วโมงแล้ว กรุณารอ หรือให้ผู้ดูแลระบบตั้งรหัสผ่านให้');
+    cache.put('sent-' + email, JSON.stringify(sent.concat(Date.now())), 3600);
+  });
   const challenge = Utilities.getUuid();
-  cache.put('wait-' + email, '1', 60);
   const code = String(parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) % 100000000).padStart(8, '0');
   cache.put('code-' + challenge, JSON.stringify({ email: email, code: code, tries: CODE_TRIES }), CODE_MINUTES * 60);
   MailApp.sendEmail({
@@ -252,6 +258,7 @@ function staffVerifyCode_(challenge, code, newKey, remember) {
     return '';
   });
   if (!email) throw userError_('รหัสไม่ถูกต้องหรือหมดอายุ ถ้าลองหลายครั้งแล้ว กรุณาขอรหัสใหม่');
+  checkStaffEmail_(email); // อาจถูกลบออกจากรายชื่อหลังขอรหัส
   if (newKey) savePassword_(email, newKey);
   return Object.assign(newSession_(email, remember === true), { passwordSaved: !!newKey });
 }

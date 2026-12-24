@@ -455,7 +455,7 @@ $('#forgot').onclick = () => {
   const input = $('#ask').elements.email;
   if (!input.reportValidity()) return;
   askedBy = input.value.trim();
-  saving('กำลังส่งรหัสยืนยันเข้าอีเมล', async () => {
+  saving('กำลังตรวจว่าอีเมลนี้เป็นเจ้าหน้าที่หรือไม่', async () => {
     challenge = await call('staffRequestCode', askedBy);
     $('#ask').hidden = true;
     $('#verify').reset();
