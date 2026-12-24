@@ -17,6 +17,7 @@ function signedOut() {
   $('#who').textContent = '';
   for (const s of [...SECTIONS, 'verify', 'signout', 'changePassword']) $('#' + s).hidden = true;
   $('nav').hidden = $('#hero').hidden = true;
+  editing = null;
   for (const s of ['calendar', 'report', 'editors', 'papers', 'timeline', 'waiting', 'going', 'fleet', 'lanes', 'kpis', 'bookFleet']) $('#' + s).innerHTML = ''; // ไม่ทิ้งข้อมูลไว้บนหน้า
   $('#booking').reset();
   $('#ask').elements.password.value = '';
@@ -34,12 +35,15 @@ $('#bookName').innerHTML = nameFields();
 
 // ---------- หน้าต่าง ๆ ----------
 
+// ข้อมูลหลักแก้ได้ครั้งละหนึ่งรายการ { key, i } โดย i เท่ากับจำนวนแถวเดิมคือรายการใหม่
+let editing = null;
 let page = 'home';
 let day = today();
 let month = today().slice(0, 7);
 const SECTIONS = ['home', 'book', 'queue', 'detail', 'cal', 'reports', 'tables'];
 
 function view(name) {
+  if (editing && name !== 'tables') edit(null); // ออกจากหน้าโดยไม่บันทึก คือยกเลิกการแก้
   page = name;
   for (const s of SECTIONS) $('#' + s).hidden = s !== name;
   $('#hero').hidden = name !== 'home';
@@ -366,31 +370,58 @@ const EDITORS = {
   staff: ['เจ้าหน้าที่ที่เข้าหน้านี้ได้', [['อีเมล'], ['ชื่อ'], ['สิทธิ์', ['แก้ไข', 'ดูอย่างเดียว']]]],
 };
 
-function rowHtml(columns, row) {
-  return '<div class="card grid row-edit">' + columns.map(([label, kind], i) => {
-    const v = row[i] || '';
-    if (kind === 'signature') return `<div><b>${label}</b><input type="hidden" data-col value="${esc(v)}">${v ? `<img class="sign" src="${esc(v)}" alt="ลายเซ็น">` : ''}<input type="file" accept="image/png,image/jpeg" aria-label="เลือกรูปลายเซ็น"></div>`;
-    return `<label>${label}${kind ? `<select data-col>${options(kind)}</select>` : `<input data-col value="${esc(v)}">`}</label>`;
-  }).join('') + '<div><button type="button" data-remove>ลบแถว</button></div></div>';
+const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5l3 3L8 19zM14 7l3 3"/></svg>';
+
+function rowHtml(key, row, i) {
+  const values = EDITORS[key][1].map(([label, kind], c) => {
+    const v = row[c] || '';
+    if (kind === 'signature') return `<div><small>${label}</small>${v ? `<img class="sign" src="${esc(v)}" alt="ลายเซ็น">` : '<span>-</span>'}</div>`;
+    return `<div><small>${label.split(' เช่น')[0]}</small><span${v === IN_USE[1] ? ' class="off"' : ''}>${esc(v) || '-'}</span></div>`;
+  }).join('');
+  // ตั้งรหัสผ่านได้เฉพาะผู้ดูแลระบบ ของตัวเองใช้ปุ่มเปลี่ยนรหัสผ่านด้านบน
+  const password = key === 'staff' && db.passwords && row[0].toLowerCase() !== session.email
+    ? `<button type="button" data-password="${esc(row[0])}">${db.passwords.includes(row[0].toLowerCase()) ? 'ตั้งรหัสผ่านใหม่' : 'ตั้งรหัสผ่าน (ยังไม่มี)'}</button>` : '';
+  return `<div class="card rec"><div class="vals">${values}</div><div class="acts">${password}<button type="button" data-edit="${i}" aria-label="แก้ไข ${esc(row[key === 'approvers' ? 1 : 0])}">${PENCIL}แก้ไข</button></div></div>`;
 }
 
-function addRow(key, row) {
-  const box = $(`[data-table=${key}] .rows`);
-  box.insertAdjacentHTML('beforeend', rowHtml(EDITORS[key][1], row));
-  // เฉพาะผู้ดูแลระบบ และเฉพาะรายชื่อที่บันทึกแล้ว ของตัวเองใช้ปุ่มเปลี่ยนรหัสผ่านด้านบน
-  if (key === 'staff' && db.passwords && row[0] && row[0].toLowerCase() !== session.email) {
-    box.lastElementChild.lastElementChild.insertAdjacentHTML('afterbegin', `<button type="button" data-password="${esc(row[0])}">${db.passwords.includes(row[0].toLowerCase()) ? 'ตั้งรหัสผ่านใหม่' : 'ตั้งรหัสผ่าน (ยังไม่มี)'}</button> `);
-  }
-  box.lastElementChild.querySelectorAll('select[data-col]').forEach((s) => {
-    const i = [...s.closest('.row-edit').querySelectorAll('[data-col]')].indexOf(s);
-    if (row[i]) s.value = row[i];
-  });
+function editHtml(key, row, isNew) {
+  const fields = EDITORS[key][1].map(([label, kind], c) => {
+    const v = row[c] || '';
+    if (kind === 'signature') return `<div><b>${label}</b><input type="hidden" data-col value="${esc(v)}">${v ? `<img class="sign" src="${esc(v)}" alt="ลายเซ็น">` : ''}<input type="file" accept="image/png,image/jpeg" aria-label="เลือกรูปลายเซ็น"></div>`;
+    return `<label>${label}${kind ? `<select data-col>${options(kind)}</select>` : `<input data-col value="${esc(v)}">`}</label>`;
+  }).join('');
+  return `<form class="card row-edit"><b>${isNew ? 'เพิ่มรายการใหม่' : 'กำลังแก้ไข'}</b><div class="grid">${fields}</div>
+    <div class="row"><button class="primary">บันทึก</button><button type="button" data-cancel>ยกเลิก</button>${isNew ? '' : '<button type="button" class="danger" data-remove>ลบรายการนี้</button>'}</div></form>`;
 }
 
 function tables() {
-  $('#editors').innerHTML = Object.keys(EDITORS).map((key) => `<div data-table="${key}"><h2>${EDITORS[key][0]}</h2><div class="rows"></div>
-    <div class="row"><button type="button" data-add>+ เพิ่ม</button><button type="button" class="primary" data-save>บันทึก${EDITORS[key][0]}</button></div></div>`).join('');
-  for (const key of Object.keys(EDITORS)) db.tables[key].forEach((row) => addRow(key, row));
+  $('#editors').innerHTML = Object.keys(EDITORS).map((key) => {
+    const list = db.tables[key];
+    const open = editing && editing.key === key ? editing.i : -1;
+    return `<div data-table="${key}"><h2>${EDITORS[key][0]}</h2>${list.map((row, i) => (i === open ? editHtml(key, row) : rowHtml(key, row, i))).join('')}
+      ${open === list.length ? editHtml(key, [], true) : `<div class="row"><button type="button" data-add>+ เพิ่ม</button></div>`}</div>`;
+  }).join('');
+  if (!editing) return;
+  document.querySelectorAll('#editors [data-edit], #editors [data-add], #editors [data-password]').forEach((b) => { b.disabled = true; });
+  const row = db.tables[editing.key][editing.i] || [];
+  const cols = [...document.querySelectorAll('#editors [data-col]')];
+  cols.forEach((x, c) => { if (x.tagName === 'SELECT' && row[c]) x.value = row[c]; });
+  cols[0].focus();
+}
+
+const edit = (next) => { editing = next; tables(); };
+
+/** ส่งทั้งตารางโดยเปลี่ยนเฉพาะแถวที่กำลังแก้ row เป็น null คือลบ */
+function saveRow(row) {
+  const { key, i } = editing;
+  const rows = db.tables[key].slice();
+  if (row) rows[i] = row; else rows.splice(i, 1);
+  saving(row ? 'กำลังบันทึก' + EDITORS[key][0] : 'กำลังลบรายการ', async (step) => {
+    await staffCall('staffSaveTable', key, db.tables[key], rows);
+    editing = null;
+    await reload(step);
+    return row ? 'บันทึก' + EDITORS[key][0] + 'แล้ว' : 'ลบรายการแล้ว';
+  });
 }
 
 $('#editors').onclick = (e) => {
@@ -398,15 +429,16 @@ $('#editors').onclick = (e) => {
   if (!b) return;
   if (b.dataset.password) return openPassword(b.dataset.password);
   const key = b.closest('[data-table]').dataset.table;
-  if ('add' in b.dataset) return addRow(key, []);
-  if ('remove' in b.dataset) return b.closest('.row-edit').remove();
-  saving('กำลังบันทึก' + EDITORS[key][0], async (step) => {
-    step('กำลังบันทึก' + EDITORS[key][0], 60);
-    const rows = [...b.closest('[data-table]').querySelectorAll('.row-edit')].map((r) => [...r.querySelectorAll('[data-col]')].map((x) => x.value));
-    await staffCall('staffSaveTable', key, db.tables[key], rows);
-    await reload(step);
-    return 'บันทึก' + EDITORS[key][0] + 'แล้ว';
-  });
+  if (b.dataset.edit) return edit({ key, i: Number(b.dataset.edit) });
+  if ('add' in b.dataset) return edit({ key, i: db.tables[key].length });
+  if ('cancel' in b.dataset) return edit(null);
+  if (!('remove' in b.dataset)) return;
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'กดอีกครั้งเพื่อยืนยันลบ'; return; }
+  saveRow(null);
+};
+$('#editors').onsubmit = (e) => {
+  e.preventDefault();
+  saveRow([...e.target.querySelectorAll('[data-col]')].map((x) => x.value.trim()));
 };
 $('#editors').onchange = (e) => {
   if (e.target.type !== 'file' || !e.target.files[0]) return;
