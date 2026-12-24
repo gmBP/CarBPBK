@@ -89,6 +89,9 @@ function searchText() {
   return (at < 0 ? q : new URLSearchParams(q.slice(at + 1)).get('no')).toLowerCase();
 }
 
+// พิมพ์ได้ทุกสถานะ เพื่อนำไปเสนอลงนาม
+const printLink = (r) => `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('doc.html', r.no, r.docKey))}">พิมพ์ บท.04</a>`;
+
 function list() {
   const q = searchText();
   const s = $('#filter').value;
@@ -96,7 +99,7 @@ function list() {
   $('#list').innerHTML = rows.map((r) => `<div class="card">
     <div class="title"><h2>${esc(r.destination)}</h2>${pill(r.status)}</div>
     <div class="mut">เลขที่ ${esc(r.no)}<br>${esc(r.name)} · ${esc(r.department)}<br>${esc(when(r))}<br>${esc(r.vehicle || 'ขอ' + r.vehicleType)}${r.driver ? ' · ' + esc(r.driver) : ''}</div>
-    <div class="row"><button data-no="${esc(r.no)}">${db.canEdit ? 'เปิดและดำเนินการ' : 'เปิดดู'}</button></div>
+    <div class="row"><button data-no="${esc(r.no)}">${db.canEdit ? 'เปิดและดำเนินการ' : 'เปิดดู'}</button>${printLink(r)}</div>
   </div>`).join('') || '<p>ไม่มีคำขอ</p>';
 }
 
@@ -148,7 +151,7 @@ function open(no) {
   $('#timeline').innerHTML = `<p>${esc(current.name)} · ${esc(current.department)} · ${esc(current.phone)}<br>ขอ${esc(current.vehicleType)}ไป ${esc(current.destination)}<br>${esc(when(current))}${current.bookedBy ? '<br>จองโดยเจ้าหน้าที่ ' + esc(current.bookedBy) : ''}<br>ครู ${esc(current.teachers)} นักเรียน ${esc(current.students)} · ${esc(current.trip)} · ${esc(current.needDriver)}พนักงานขับรถ</p>`;
   $('[data-for=trip]').hidden = !APPROVED.includes(current.status);
   $('#actions').innerHTML = db.canEdit ? buttons.map(([label, status, kind]) => `<button type="button" class="${kind}" data-status="${esc(status)}">${esc(label)}</button>`).join('') : '';
-  $('#papers').innerHTML = `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('doc.html', current.no, current.docKey))}">เอกสาร บท.04</a>`
+  $('#papers').innerHTML = printLink(current)
     + (current.jobKey ? `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('job.html', current.no, current.jobKey))}">ใบสั่งงานคนขับ + QR</a>` : '')
     + current.files.map((name, i) => `<button type="button" data-file="${i}">ไฟล์แนบ: ${esc(name)}</button>`).join('');
   $('details').open = false;
