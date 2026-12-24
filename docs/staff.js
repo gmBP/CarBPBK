@@ -14,8 +14,8 @@ function signedOut() {
   $('#list').innerHTML = '';
   $('#who').textContent = '';
   for (const s of [...SECTIONS, 'verify', 'signout']) $('#' + s).hidden = true;
-  $('nav').hidden = true;
-  for (const s of ['calendar', 'report', 'editors', 'papers', 'timeline']) $('#' + s).innerHTML = ''; // ไม่ทิ้งข้อมูลไว้บนหน้า
+  $('nav').hidden = $('#hero').hidden = true;
+  for (const s of ['calendar', 'report', 'editors', 'papers', 'timeline', 'waiting', 'going', 'fleet', 'lanes', 'kpis']) $('#' + s).innerHTML = ''; // ไม่ทิ้งข้อมูลไว้บนหน้า
   $('#ask').hidden = false;
 }
 
@@ -28,13 +28,15 @@ $('#fields').innerHTML = tripFields();
 
 // ---------- หน้าต่าง ๆ ----------
 
-let page = 'queue';
+let page = 'home';
+let day = today();
 let month = today().slice(0, 7);
-const SECTIONS = ['queue', 'detail', 'cal', 'reports', 'tables'];
+const SECTIONS = ['home', 'queue', 'detail', 'cal', 'reports', 'tables'];
 
 function view(name) {
   page = name;
   for (const s of SECTIONS) $('#' + s).hidden = s !== name;
+  $('#hero').hidden = name !== 'home';
   const tab = name === 'detail' ? 'queue' : name;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
 }
@@ -45,10 +47,37 @@ async function load() {
   $('#filter').innerHTML = '<option value="">ทุกสถานะ</option>' + options(db.statuses);
   $('#filter').value = status;
   $('nav [data-tab=tables]').hidden = !db.canEdit;
+  overview();
   list();
   calendar();
   report();
   if (db.canEdit) tables();
+}
+
+// คำขอในรูปแบบที่การ์ดรถและตารางเวลาใช้
+const stateOf = (status) => ({ [READY]: 'ok', [TRAVELLING]: 'out', [DONE]: 'done' }[status] || 'wait');
+const bookings = () => db.requests.filter((r) => !STOPPED.includes(r.status)).map((r) => ({ ...r, state: stateOf(r.status) }));
+
+function overview() {
+  const all = bookings();
+  const waiting = db.requests.filter((r) => [HEAD, DEPUTY, DIRECTOR].includes(r.status)).sort((a, b) => (from(a) < from(b) ? -1 : 1));
+  const busy = db.fleet.filter((v) => vehicleState(v.name, all).kind === 'busy').length;
+  const going = all.filter((r) => r.state !== 'wait' && r.startDate <= today() && r.endDate >= today());
+  $('#todayName').textContent = thaiDate(today(), MONTHS);
+  $('#kpis').innerHTML = kpis([[waiting.length, 'รอดำเนินการ'], [going.length, 'เดินทางวันนี้'],
+    [db.fleet.length - busy, 'รถว่างตอนนี้', 'free'], [busy, 'กำลังใช้งาน', 'busy']]);
+  $('#waitCount').textContent = waiting.length + ' รายการ';
+  const items = (rows, empty) => rows.map((r) => `<button class="item" data-no="${esc(r.no)}">${pill(r.status)}<b>${esc(r.destination)}</b>
+    <span>${esc(r.name)} · ${esc(hours(r))}${r.startDate === r.endDate ? ' · ' + esc(thaiDate(r.startDate)) : ''}${r.vehicle ? ' · ' + esc(r.vehicle) : ''}</span></button>`).join('') || `<p class="mut">${empty}</p>`;
+  $('#waiting').innerHTML = items(waiting.slice(0, 6), 'ไม่มีคำขอค้าง');
+  $('#going').innerHTML = items(going, 'ไม่มีรถออกเดินทางวันนี้');
+  $('#fleet').innerHTML = vehicleCards(db.fleet, all);
+  showDay();
+}
+function showDay() {
+  $('#dayDate').value = day;
+  $('#dayName').textContent = thaiDate(day);
+  drawDay($('#lanes'), day, db.fleet, bookings());
 }
 
 // เครื่องสแกน QR จะพิมพ์ลิงก์ทั้งบรรทัดลงช่องค้นหา ให้ดึงเฉพาะเลขที่ออกมา
@@ -63,18 +92,17 @@ function list() {
   const s = $('#filter').value;
   const rows = db.requests.filter((r) => (!s || r.status === s) && [r.no, r.name, r.destination].join(' ').toLowerCase().includes(q));
   $('#list').innerHTML = rows.map((r) => `<div class="card">
-    <span class="pill">${esc(r.status)}</span> <span class="mut">เลขที่ ${esc(r.no)}</span>
-    <div><b>${esc(r.destination)}</b></div>
-    <div class="mut">${esc(r.name)} · ${esc(r.department)}<br>${esc(when(r))}<br>${esc(r.vehicle || 'ขอ' + r.vehicleType)}${r.driver ? ' · ' + esc(r.driver) : ''}</div>
+    <div class="title"><h2>${esc(r.destination)}</h2>${pill(r.status)}</div>
+    <div class="mut">เลขที่ ${esc(r.no)}<br>${esc(r.name)} · ${esc(r.department)}<br>${esc(when(r))}<br>${esc(r.vehicle || 'ขอ' + r.vehicleType)}${r.driver ? ' · ' + esc(r.driver) : ''}</div>
     <div class="row"><button data-no="${esc(r.no)}">${db.canEdit ? 'เปิดและดำเนินการ' : 'เปิดดู'}</button></div>
   </div>`).join('') || '<p>ไม่มีคำขอ</p>';
 }
 
 function calendar() {
   $('#month').textContent = thaiMonth(month);
-  const rows = db.requests.filter((r) => !STOPPED.includes(r.status) && r.startDate.slice(0, 7) <= month && r.endDate.slice(0, 7) >= month);
+  const rows = bookings().filter((r) => r.startDate.slice(0, 7) <= month && r.endDate.slice(0, 7) >= month);
   $('#calendar').innerHTML = calendarHtml(month, rows.map((r) => ({
-    ...r, approved: APPROVED.includes(r.status), label: [hours(r), r.vehicle || 'ขอ' + r.vehicleType, r.driver, r.destination].filter(Boolean).join(' · '),
+    ...r, label: [hours(r), r.vehicle || 'ขอ' + r.vehicleType, r.driver, r.destination].filter(Boolean).join(' · '),
   })));
 }
 
@@ -105,7 +133,7 @@ function open(no) {
   const f = form.elements;
   form.reset();
   f.status.innerHTML = options(db.statuses);
-  f.vehicle.innerHTML = choices(db.vehicles, current.vehicle);
+  f.vehicle.innerHTML = choices(db.fleet.map((v) => v.name), current.vehicle);
   f.driver.innerHTML = choices(db.drivers, current.driver);
   f.opinionChoice.innerHTML = '<option value="">เลือกความเห็น</option>' + options([...db.opinions, OTHER]);
   fillForm(form, current);
@@ -115,7 +143,7 @@ function open(no) {
   const [title, buttons] = NEXT[current.status] || [current.status, []];
   $('#title').textContent = 'คำขอเลขที่ ' + current.no;
   $('#stepTitle').textContent = title;
-  $('#timeline').innerHTML = `<p>${esc(current.name)} · ${esc(current.department)} · ${esc(current.phone)}<br>ขอ${esc(current.vehicleType)}ไป ${esc(current.destination)}<br>${esc(when(current))}<br>ครู ${esc(current.teachers)} นักเรียน ${esc(current.students)} · ${esc(current.trip)}</p>`;
+  $('#timeline').innerHTML = `<p>${esc(current.name)} · ${esc(current.department)} · ${esc(current.phone)}<br>ขอ${esc(current.vehicleType)}ไป ${esc(current.destination)}<br>${esc(when(current))}<br>ครู ${esc(current.teachers)} นักเรียน ${esc(current.students)} · ${esc(current.trip)} · ${esc(current.needDriver)}พนักงานขับรถ</p>`;
   $('[data-for=trip]').hidden = !APPROVED.includes(current.status);
   $('#actions').innerHTML = db.canEdit ? buttons.map(([label, status, kind]) => `<button type="button" class="${kind}" data-status="${esc(status)}">${esc(label)}</button>`).join('') : '';
   $('#papers').innerHTML = `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('doc.html', current.no, current.docKey))}">เอกสาร บท.04</a>`
@@ -162,11 +190,15 @@ function download(name, blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
-for (const id of ['#list', '#calendar']) $(id).onclick = (e) => { const b = e.target.closest('[data-no]'); if (b) open(b.dataset.no); };
+for (const id of ['#list', '#calendar', '#waiting', '#going', '#lanes']) $(id).onclick = (e) => { const b = e.target.closest('[data-no]'); if (b) open(b.dataset.no); };
 $('#search').oninput = list;
 $('#filter').onchange = list;
 $('#back').onclick = () => { message(''); view('queue'); };
-$('nav').onclick = (e) => { if (e.target.dataset.tab) { message(''); view(e.target.dataset.tab); } };
+$('nav').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { message(''); view(b.dataset.tab); scrollTo(0, 0); } };
+$('#day').onclick = (e) => { if (e.target.dataset.day) { day = moveDay(day, Number(e.target.dataset.day)); showDay(); } };
+$('#dayDate').onchange = (e) => { if (e.target.value) { day = e.target.value; showDay(); } };
+// ดึงข้อมูลใหม่เฉพาะหน้าที่ไม่มีข้อมูลค้างกรอก
+setInterval(() => { if (session && db && !document.hidden && ['home', 'queue'].includes(page)) load().catch(() => {}); }, 120000);
 $('.month').onclick = (e) => { if (e.target.dataset.by) { month = moveMonth(month, Number(e.target.dataset.by)); calendar(); } };
 $('#form').oninput = changed;
 // ช่องที่กรอกไม่ครบอาจอยู่ในส่วนที่พับไว้ ต้องเปิดให้เห็น
@@ -214,9 +246,8 @@ function report() {
       + names.map((n) => { const l = trips.filter((r) => (r[key] || empty) === n); return `<tr><td>${esc(n)}</td><td>${count(l, 'ไป-กลับ')}</td><td>${count(l, 'พักค้าง')}</td><td>${l.length}</td><td>${km(l)}</td></tr>`; }).join('')
       + '</table></div></div>';
   };
-  $('#report').innerHTML = '<div class="kpis">' + [[trips.length, 'เที่ยวที่อนุมัติ'], [count(trips, 'ไป-กลับ'), 'ไป-กลับ'], [count(trips, 'พักค้าง'), 'พักค้าง'], [km(trips), 'กม. รวม'],
-    [rows.filter((r) => [HEAD, DEPUTY, DIRECTOR].includes(r.status)).length, 'รออนุมัติ'], [rows.filter((r) => r.status === REJECTED).length, 'ไม่อนุมัติ']]
-    .map(([n, label]) => `<div class="card"><b>${n}</b>${label}</div>`).join('') + '</div>'
+  $('#report').innerHTML = '<div class="kpis">' + kpis([[trips.length, 'เที่ยวที่อนุมัติ'], [count(trips, 'ไป-กลับ'), 'ไป-กลับ'], [count(trips, 'พักค้าง'), 'พักค้าง'], [km(trips), 'กม. รวม'],
+    [rows.filter((r) => [HEAD, DEPUTY, DIRECTOR].includes(r.status)).length, 'รออนุมัติ'], [rows.filter((r) => r.status === REJECTED).length, 'ไม่อนุมัติ']]) + '</div>'
     + table('แยกตามรถ', 'vehicle', 'ไม่ได้ใช้รถโรงเรียน') + table('แยกตามพนักงานขับรถ', 'driver', 'ไม่มีคนขับ') + table('แยกตามสังกัด', 'department', '-');
 }
 $('#period').onchange = report;
@@ -234,7 +265,7 @@ $('#csv').onclick = () => {
 const IN_USE = ['ใช้', 'ปิด'];
 // คอลัมน์: [หัว, ตัวเลือก | 'signature' | undefined = ช่องพิมพ์]
 const EDITORS = {
-  vehicles: ['รถ', [['ทะเบียน'], ['ประเภท', VEHICLE_TYPES], ['ใช้งาน', IN_USE]]],
+  vehicles: ['รถ', [['ทะเบียน'], ['ประเภท', VEHICLE_TYPES], ['รุ่น เช่น Commuter'], ['ที่นั่ง'], ['ใช้งาน', IN_USE]]],
   drivers: ['พนักงานขับรถ', [['ชื่อ-สกุล'], ['ใช้งาน', IN_USE]]],
   approvers: ['ผู้อนุมัติ', [['ขั้น', ['หัวหน้างานยานพาหนะ', 'รองผู้อำนวยการ', 'ผู้อำนวยการ']], ['ชื่อ-สกุล'], ['ตำแหน่งในเอกสาร'], ['ใช้งาน', IN_USE], ['ลายเซ็น', 'signature']]],
   staff: ['เจ้าหน้าที่ที่เข้าหน้านี้ได้', [['อีเมล'], ['ชื่อ'], ['สิทธิ์', ['แก้ไข', 'ดูอย่างเดียว']]]],

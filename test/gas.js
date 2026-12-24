@@ -121,7 +121,7 @@ function createApp({ existing, now = '2026-12-24T03:00:00Z', owner = 'owner@bp-s
 const booking = (extra) => ({
   email: 'teacher@bp-school.ac.th', name: 'ครู ทดสอบ', position: 'ครู', department: 'ภาษาไทย', phone: '081 000 0000',
   destination: 'ศูนย์ประชุม', purpose: 'ประชุม', startDate: '2026-12-28', startTime: '08:00', endDate: '2026-12-28', endTime: '16:00',
-  trip: 'ไป-กลับ', teachers: '2', students: '10', controller: 'ครู ทดสอบ', vehicleType: 'รถตู้', policy: true, ...extra,
+  trip: 'ไป-กลับ', teachers: '2', students: '10', controller: 'ครู ทดสอบ', vehicleType: 'รถตู้', needDriver: 'ต้องการ', policy: true, ...extra,
 });
 
 module.exports = { createApp, booking, Book };

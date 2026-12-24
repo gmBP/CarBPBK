@@ -234,11 +234,11 @@ test('ส่งคำขอได้ไม่เกิน 10 รายการ�
 test('ตารางรถสาธารณะมีแค่รถและเวลา', () => {
   const { app } = approved();
   app.run('submitRequest', booking({ startDate: '2026-12-31', endDate: '2027-01-02' }));
-  const dec = app.run('getCalendar', '2026-12');
-  assert.deepEqual(dec.map((r) => [r.vehicle, r.approved]), [['รถตู้ กก 1', true], ['รถตู้', false]]);
-  assert.deepEqual(Object.keys(dec[0]).sort(), ['approved', 'endDate', 'endTime', 'startDate', 'startTime', 'vehicle']);
-  assert.equal(app.run('getCalendar', '2027-01').length, 1);
-  assert.equal(app.run('getCalendar', '2027-02').length, 0);
+  const dec = app.run('getBoard', '2026-12').bookings;
+  assert.deepEqual(dec.map((r) => [r.vehicle, r.state]), [['รถตู้ กก 1', 'ok'], ['', 'wait']]);
+  assert.deepEqual(Object.keys(dec[0]).sort(), ['endDate', 'endTime', 'startDate', 'startTime', 'state', 'vehicle', 'vehicleType']);
+  assert.equal(app.run('getBoard', '2027-01').bookings.length, 1);
+  assert.equal(app.run('getBoard', '2027-02').bookings.length, 0);
 });
 
 test('จัดรถ: ต้องมีความเห็น รถ และคนขับ และเตือนเมื่อซ้อนเวลา', () => {
@@ -340,8 +340,10 @@ test('แก้ข้อมูลหลัก: ลบแถวได้ กั�
   const app = createApp();
   const token = app.signIn();
   const save = (key, seen, rows) => app.run('staffSaveTable', token, key, seen, rows)[key];
-  const two = save('vehicles', [], [['กก 1', 'รถตู้', 'ใช้'], ['กก 2', 'รถตู้', 'ปิด']]);
-  assert.deepEqual(app.run('staffLoad', token).vehicles, ['รถตู้ กก 1']);
+  const two = save('vehicles', [], [['กก 1', 'รถตู้', 'Commuter', '14', 'ใช้'], ['กก 2', 'รถตู้', '', '', 'ปิด']]);
+  const fleet = [{ name: 'รถตู้ กก 1', plate: 'กก 1', type: 'รถตู้', model: 'Commuter', seats: '14' }];
+  assert.deepEqual(app.run('staffLoad', token).fleet, fleet);
+  assert.deepEqual(app.run('getBoard', '2026-12').fleet, fleet);
   assert.throws(() => save('vehicles', [], []), /ถูกแก้ระหว่าง/);
   assert.throws(() => save('vehicles', two, [two[0], two[0]]), /ซ้ำ/);
   assert.deepEqual(save('vehicles', two, [two[1]]), [two[1]]);

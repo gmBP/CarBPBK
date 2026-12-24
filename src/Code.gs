@@ -7,7 +7,7 @@
 function actions_() {
   return {
     // ทุกคน
-    submitRequest: submitRequest_, getMyRequests: getMyRequests_, mailMyDocument: mailMyDocument_, getCalendar: getCalendar_,
+    submitRequest: submitRequest_, getMyRequests: getMyRequests_, mailMyDocument: mailMyDocument_, getBoard: getBoard_,
     // ผู้ที่มีลิงก์ลับของเอกสารหรือใบสั่งงาน
     getDocument: getDocument_, getJob: getJob_, reportJob: reportJob_,
     // เจ้าหน้าที่
@@ -122,15 +122,16 @@ function mailMyDocument_(email, no) {
   cache.put('doc-' + r.no, '1', 600);
 }
 
-/** ตารางรถที่ใครก็เปิดได้ จึงมีแค่รถและเวลา ไม่มีชื่อ สถานที่ หรือคนขับ */
-function getCalendar_(month) {
+/** รถและตารางของเดือนที่ใครก็เปิดได้ จึงมีแค่รถและเวลา ไม่มีชื่อผู้ขอ สถานที่ หรือคนขับ */
+function getBoard_(month) {
   if (!/^\d{4}-\d\d$/.test(month)) throw userError_('กรุณาระบุเดือน');
-  return allRequests_()
+  const bookings = allRequests_()
     .filter((r) => STEPS_DONE[r.status] && r.startDate.slice(0, 7) <= month && r.endDate.slice(0, 7) >= month)
     .map((r) => ({
-      startDate: r.startDate, startTime: r.startTime, endDate: r.endDate, endTime: r.endTime,
-      vehicle: r.vehicle || r.vehicleType, approved: STEPS_DONE[r.status] >= 4,
+      startDate: r.startDate, startTime: r.startTime, endDate: r.endDate, endTime: r.endTime, vehicle: r.vehicle, vehicleType: r.vehicleType,
+      state: r.status === STATUS.TRAVELLING ? 'out' : r.status === STATUS.DONE ? 'done' : r.status === STATUS.APPROVED ? 'ok' : 'wait',
     }));
+  return { fleet: fleet_(), bookings: bookings };
 }
 
 // ---------- เข้าส่วนเจ้าหน้าที่ด้วยรหัสทางอีเมล ----------
@@ -195,7 +196,6 @@ function requireStaff_(token, toEdit) {
 
 function staffLoad_(token) {
   const canEdit = editors_().indexOf(requireStaff_(token)) >= 0;
-  const inUse = (key, column) => readRows_(key).filter((x) => x[0] && x[column] !== INACTIVE);
   return {
     canEdit: canEdit,
     requests: allRequests_().reverse().map((r) => Object.assign({}, r, {
@@ -206,8 +206,8 @@ function staffLoad_(token) {
     })),
     statuses: STATUSES,
     opinions: OPINIONS,
-    vehicles: inUse('vehicles', 2).map((x) => (x[1] + ' ' + x[0]).trim()),
-    drivers: inUse('drivers', 1).map((x) => x[0]),
+    fleet: fleet_(),
+    drivers: readRows_('drivers').filter((x) => x[0] && x[1] !== INACTIVE).map((x) => x[0]),
     tables: canEdit ? tables_() : null,
   };
 }
@@ -333,6 +333,7 @@ function validateTrip_(input) {
     teachers: count('teachers'), students: count('students'),
     controller: text_(input.controller, LABEL.controller, 100, true),
     vehicleType: oneOf_(input.vehicleType, VEHICLE_TYPES, LABEL.vehicleType),
+    needDriver: input.needDriver === 'ต้องการ' ? 'ต้องการ' : 'ไม่ต้องการ',
   };
   if (t.endDate + t.endTime <= t.startDate + t.startTime) throw userError_('เวลากลับต้องอยู่หลังเวลาออก');
   return t;

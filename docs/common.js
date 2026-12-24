@@ -49,28 +49,33 @@ const TRIPS = ['ไป-กลับ', 'พักค้าง'];
 const VEHICLE_TYPES = ['รถตู้', 'Mu-7', 'รถ 6 ล้อ', 'รถกระบะ'];
 const tripFields = () => `
   <div class="grid">
+    <label>หน่วยงาน / สังกัด<input name="department" maxlength="100" placeholder="เช่น กลุ่มสาระภาษาไทย" required></label>
     <label>ตำแหน่ง<input name="position" maxlength="100" required></label>
-    <label>สังกัด<input name="department" maxlength="100" required></label>
     <label>เบอร์ติดต่อ<input name="phone" type="tel" maxlength="30" required></label>
   </div>
-  <h2>การเดินทาง</h2>
-  <label>ไปราชการที่<input name="destination" maxlength="200" required></label>
-  <label>เพื่อ<textarea name="purpose" maxlength="500" required></textarea></label>
-  <div class="grid">
+  <label>วัตถุประสงค์การเดินทาง<textarea name="purpose" maxlength="500" rows="2" required></textarea></label>
+  <label>สถานที่ปลายทาง<input name="destination" maxlength="200" required></label>
+  <div class="grid when">
     <label>วันที่ออก<input name="startDate" type="date" required></label>
     <label>เวลาออก<input name="startTime" type="time" required></label>
     <label>วันที่กลับถึง<input name="endDate" type="date" required></label>
     <label>เวลากลับถึง<input name="endTime" type="time" required></label>
-    <label>รูปแบบการเดินทาง<select name="trip">${options(TRIPS)}</select></label>
-    <label>ประเภทรถที่ต้องการ<select name="vehicleType">${options(VEHICLE_TYPES)}</select></label>
-    <label>ครูร่วมเดินทาง (คน)<input name="teachers" type="number" min="0" max="999" value="0" required></label>
-    <label>นักเรียน (คน)<input name="students" type="number" min="0" max="999" value="0" required></label>
   </div>
-  <label>ผู้ควบคุมรถ<input name="controller" maxlength="100" required></label>`;
+  <div class="grid two">
+    <label>ประเภทรถ<select name="vehicleType">${options(VEHICLE_TYPES)}</select></label>
+    <label>รูปแบบการเดินทาง<select name="trip">${options(TRIPS)}</select></label>
+    <label>จำนวนครู (คน)<input name="teachers" type="number" min="0" max="999" value="1" required></label>
+    <label>จำนวนนักเรียน (คน)<input name="students" type="number" min="0" max="999" value="0" required></label>
+  </div>
+  <label>ผู้ควบคุมรถ<input name="controller" maxlength="100" required></label>
+  <label class="switch"><span>ต้องการพนักงานขับรถ<small>ปิดถ้ามีผู้ขับอยู่แล้ว</small></span><input name="needDriver" type="checkbox" value="ต้องการ" checked></label>`;
 
 const readForm = (form) => Object.fromEntries(new FormData(form));
 function fillForm(form, values) {
-  for (const el of form.elements) if (el.name && values[el.name] !== undefined) el.value = values[el.name];
+  for (const el of form.elements) {
+    if (!el.name || values[el.name] === undefined) continue;
+    if (el.type === 'checkbox') el.checked = el.value === values[el.name]; else el.value = values[el.name];
+  }
 }
 
 // ลิงก์เอกสารและใบสั่งงานเก็บเลขที่กับรหัสไว้หลัง # ซึ่งเบราว์เซอร์ไม่ส่งไปที่เซิร์ฟเวอร์ของเว็บ
@@ -82,7 +87,10 @@ function moveMonth(month, by) {
   return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
 }
 
-/** ปฏิทินรายเดือน events: { startDate, endDate, startTime, approved, label, no? } จอเล็กจะแสดงเฉพาะวันที่มีรายการ */
+const pill = (status) => `<span class="pill ${{ 'ไม่อนุมัติ': 'bad', 'ยกเลิก': 'bad', 'อนุมัติแล้ว รอเดินทาง': 'good', 'กำลังเดินทาง': 'out', 'เสร็จสิ้น': 'good' }[status] || ''}">${esc(status)}</span>`;
+const LEGEND = '<p class="legend"><span class="ok">อนุมัติแล้ว</span><span class="out">กำลังเดินทาง</span><span class="wait">รออนุมัติ</span><span class="done">เสร็จสิ้น</span></p>';
+
+/** ปฏิทินรายเดือน events: { startDate, endDate, startTime, state, label, no? } จอเล็กจะแสดงเฉพาะวันที่มีรายการ */
 function calendarHtml(month, events) {
   const [y, m] = month.split('-').map(Number);
   const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
@@ -92,10 +100,10 @@ function calendarHtml(month, events) {
     const date = month + '-' + String(d).padStart(2, '0');
     const list = events.filter((e) => e.startDate <= date && e.endDate >= date).sort((a, b) => (a.startTime < b.startTime ? -1 : 1));
     html += `<div class="day${list.length ? '' : ' empty'}${date === today() ? ' today' : ''}"><span class="date">${d}<span> ${MONTHS_SHORT[m - 1]}</span></span>`
-      + list.map((e) => `<${e.no ? 'button data-no="' + esc(e.no) + '"' : 'div'} class="chip${e.approved ? '' : ' wait'}">${esc(e.label)}</${e.no ? 'button' : 'div'}>`).join('') + '</div>';
+      + list.map((e) => `<${e.no ? 'button data-no="' + esc(e.no) + '"' : 'div'} class="chip ${esc(e.state)}">${esc(e.label)}</${e.no ? 'button' : 'div'}>`).join('') + '</div>';
   }
   return `<div class="cal">${html}</div>${events.length ? '' : '<p class="mut">ไม่มีรายการในเดือนนี้</p>'}
-    <p class="legend"><span class="chip">อนุมัติแล้ว</span> <span class="chip wait">รออนุมัติ</span></p>`;
+    ${LEGEND}`;
 }
 const hours = (e) => (e.startDate === e.endDate ? e.startTime + '-' + e.endTime : thaiDate(e.startDate).slice(0, -5) + ' ' + e.startTime + ' ถึง ' + thaiDate(e.endDate).slice(0, -5) + ' ' + e.endTime);
 
@@ -117,3 +125,62 @@ async function shrink(file, width, height) {
   canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
+
+// ---------- รถว่าง/ไม่ว่าง และตารางเวลารายวัน ใช้ทั้งหน้าทุกคนและหน้าเจ้าหน้าที่ ----------
+
+const PICTURES = { 'รถตู้': 'van', 'Mu-7': 'suv', 'รถ 6 ล้อ': 'truck', 'รถกระบะ': 'pickup' };
+const from = (b) => b.startDate + ' ' + b.startTime;
+const to = (b) => b.endDate + ' ' + b.endTime;
+const nowText = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+const shortTime = (text) => (text.slice(0, 10) === today() ? '' : thaiDate(text.slice(0, 10)).slice(0, -5) + ' ') + text.slice(11) + ' น.';
+
+/** สถานะรถในช่วงเวลา range = { from, to } ถ้าไม่ระบุคือตอนนี้ */
+function vehicleState(name, bookings, range) {
+  const now = nowText();
+  const mine = bookings.filter((b) => b.vehicle === name && b.state !== 'done').sort((a, b) => (from(a) < from(b) ? -1 : 1));
+  const hit = (b) => (range ? from(b) < range.to && to(b) > range.from : b.state === 'out' || (from(b) <= now && to(b) > now));
+  const busy = mine.find((b) => b.state !== 'wait' && hit(b));
+  if (busy) return { kind: 'busy', label: range ? 'ไม่ว่าง' : 'กำลังใช้งาน', note: 'ใช้ถึง ' + shortTime(to(busy)), booking: busy };
+  const asked = mine.find((b) => b.state === 'wait' && hit(b));
+  if (asked) return { kind: 'asked', label: 'มีผู้ขอแล้ว', note: 'รออนุมัติ ถึง ' + shortTime(to(asked)), booking: asked };
+  const next = !range && mine.find((b) => from(b) > now);
+  return { kind: 'free', label: 'ว่าง', note: range ? 'ว่างตลอดช่วงที่เลือก' : next ? 'ว่างถึง ' + shortTime(from(next)) : 'ยังไม่มีคิวถัดไป' };
+}
+
+function vehicleCards(fleet, bookings, range) {
+  if (!fleet.length) return '<p class="mut">ยังไม่มีรายการรถ เจ้าหน้าที่เพิ่มได้ในเมนู "ข้อมูลหลัก"</p>';
+  return '<div class="fleet">' + fleet.map((v) => {
+    const s = vehicleState(v.name, bookings, range);
+    return `<article class="veh"><img src="img/${PICTURES[v.type] || 'van'}.svg" alt=""><div><span class="badge ${s.kind}">${s.label}</span>
+      <b>${esc(v.plate)}</b><span>${esc([v.model || v.type, v.seats && v.seats + ' ที่นั่ง'].filter(Boolean).join(' · '))}</span>
+      ${s.booking && s.booking.driver ? `<span>คนขับ ${esc(s.booking.driver)}</span>` : ''}<small>${esc(s.note)}</small></div></article>`;
+  }).join('') + '</div>';
+}
+
+const DAY_FROM = 5, DAY_TO = 21; // ช่วงชั่วโมงที่แสดงในตารางรายวัน
+/** ตารางเวลาของวัน แยกแถวตามรถ */
+function drawDay(box, date, fleet, bookings) {
+  const list = bookings.filter((b) => b.startDate <= date && b.endDate >= date);
+  const names = [...new Set([...fleet.map((v) => v.name), ...list.map((b) => b.vehicle).filter(Boolean)])];
+  const rows = names.map((name) => [name, list.filter((b) => b.vehicle === name)]);
+  const open = list.filter((b) => !b.vehicle);
+  if (open.length) rows.push(['ยังไม่จัดรถ', open]);
+  const at = (time) => { const [h, m] = time.split(':').map(Number); return Math.min(100, Math.max(0, (h + m / 60 - DAY_FROM) / (DAY_TO - DAY_FROM) * 100)); };
+  const ticks = [6, 8, 10, 12, 14, 16, 18, 20];
+  box.innerHTML = `<div class="lane head"><span></span><div>${ticks.map((h) => `<i data-left="${at(h + ':00')}">${String(h).padStart(2, '0')}</i>`).join('')}</div></div>`
+    + rows.map(([name, items]) => `<div class="lane"><b>${esc(name)}</b><div class="track">${ticks.map((h) => `<u data-left="${at(h + ':00')}"></u>`).join('')}
+      ${date === today() ? `<s data-left="${at(nowText().slice(11))}"></s>` : ''}${items.map((b) => {
+        const left = b.startDate < date ? 0 : at(b.startTime);
+        const right = b.endDate > date ? 100 : at(b.endTime);
+        const text = esc([hours(b), b.vehicle ? '' : 'ขอ' + b.vehicleType, b.driver, b.destination].filter(Boolean).join(' · '));
+        return `<${b.no ? `button data-no="${esc(b.no)}"` : 'div'} class="bar ${esc(b.state)}" title="${text}" data-left="${left}" data-width="${Math.max(2, right - left)}">${text}</${b.no ? 'button' : 'div'}>`;
+      }).join('')}</div></div>`).join('') + (list.length ? '' : '<p class="mut">ไม่มีการจองในวันนี้</p>') + LEGEND;
+  // ตั้งตำแหน่งผ่าน JS เพราะนโยบายความปลอดภัยของหน้าไม่ยอมให้ใส่ style ใน HTML
+  box.querySelectorAll('[data-left]').forEach((el) => { el.style.left = el.dataset.left + '%'; if (el.dataset.width) el.style.width = el.dataset.width + '%'; });
+}
+function moveDay(date, by) {
+  const d = new Date(date + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + by);
+  return d.toISOString().slice(0, 10);
+}
+const kpis = (list) => list.map(([n, label, kind]) => `<div class="kpi ${kind || ''}"><b>${n}</b><span>${label}</span></div>`).join('');

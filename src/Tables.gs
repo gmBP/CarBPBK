@@ -6,10 +6,16 @@ function tables_() {
   return TABLES.reduce((o, key) => { o[key] = readRows_(key); return o; }, {});
 }
 
+/** รถที่ใช้งานอยู่ name คือข้อความที่บันทึกในคำขอ */
+function fleet_() {
+  return readRows_('vehicles').filter((x) => x[0] && x[4] !== INACTIVE)
+    .map((x) => ({ name: (x[1] + ' ' + x[0]).trim(), plate: x[0], type: x[1], model: x[2], seats: x[3] }));
+}
+
 const inUse_ = (v) => (v === INACTIVE ? INACTIVE : ACTIVE);
 
 function checkRow_(key, row) {
-  if (key === 'vehicles') return [text_(row[0], 'ทะเบียนรถ', 40, true), oneOf_(row[1], VEHICLE_TYPES, 'ประเภทรถ'), inUse_(row[2])];
+  if (key === 'vehicles') return [text_(row[0], 'ทะเบียนรถ', 40, true), oneOf_(row[1], VEHICLE_TYPES, 'ประเภทรถ'), text_(row[2], 'รุ่น', 60), text_(row[3], 'ที่นั่ง', 3), inUse_(row[4])];
   if (key === 'drivers') return [text_(row[0], 'ชื่อคนขับ', 100, true), inUse_(row[1])];
   if (key === 'approvers') {
     return [oneOf_(row[0], APPROVER_STEPS, 'ขั้น'), text_(row[1], 'ชื่อผู้อนุมัติ', 100, true), text_(row[2], 'ตำแหน่ง', 150, true), inUse_(row[3]), checkSignature_(row[4])];
