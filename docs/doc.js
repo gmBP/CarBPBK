@@ -21,7 +21,7 @@ function sign(image, name, title, date, after = '') {
     <div>(${name ? esc(name) : '.'.repeat(46)})</div><div>${esc(title)}</div>${date ? `<div class="sm">${esc(long(date))}</div>` : ''}</div>`;
 }
 
-const box = (on, text) => `<span class="box${on ? ' x' : ''}"></span>${text}`;
+const box = (on, text) => `<span class="choice${on ? ' x' : ''}"></span>${text}`;
 function verdict(d, note) {
   if (d.result === 'yes') return box(true, 'อนุญาต');
   return box(false, 'อนุญาต') + ' &nbsp; ' + box(d.result === 'no', 'ไม่อนุญาต') + '<br>เพราะ ' + (d.result === 'no' ? '<u>' + esc(note) + '</u>' : '.'.repeat(48));
@@ -55,7 +55,7 @@ function documentHtml(r) {
     ${opinion('ความเห็นรองผู้อำนวยการกลุ่มการบริหารทั่วไป', 'เห็นควรพิจารณา<br>' + verdict(deputy, r.staffNote), deputy)}
     ${opinion('ความเห็นชอบของผู้อำนวยการโรงเรียน', verdict(director, r.staffNote), director)}
     ${r.approved ? '' : `<div class="draft">พิมพ์ก่อนอนุมัติครบ (สถานะ: ${esc(r.status)})</div>`}
-    <div class="corner"><div class="qr">${qr(location.href)}</div><b>${esc(r.no)}</b></div>`;
+    <div class="corner"><div class="qr">${qr(staffLink(r.no))}</div><b>${esc(r.no)}</b><span>เจ้าหน้าที่สแกนอัปเดตสถานะ</span></div>`;
 }
 
 function jobHtml(j) {
@@ -71,4 +71,6 @@ call(isJob ? 'getJob' : 'getDocument', no, key).then((r) => {
   document.title = (isJob ? 'ใบสั่งงาน ' : 'บันทึกข้อความ ') + r.no.replace(/\//g, '-');
   $('#a4').innerHTML = isJob ? jobHtml(r) : documentHtml(r);
   $('#a4').hidden = false;
+  // เอกสารรุ่นก่อนมี QR ที่เปิดหน้านี้ เครื่องที่เจ้าหน้าที่เข้าใช้งานไว้จึงมีทางไปหน้าอัปเดตสถานะ
+  if (!isJob && localStorage.getItem('carbooking-staff')) $('#print').insertAdjacentHTML('afterend', `<a class="button" href="${esc(staffLink(r.no))}">อัปเดตสถานะ</a>`);
 }, (e) => message(e.message, true));

@@ -19,6 +19,7 @@
   <form id="ask" class="card login" hidden>
     <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
     <h1>เข้าส่วนเจ้าหน้าที่</h1>
+    <p id="scanned" class="scanned" hidden></p>
     <p>ใช้ได้เฉพาะอีเมลที่ผู้ดูแลเพิ่มในรายชื่อเจ้าหน้าที่แล้ว อีเมลอื่นขอรหัสหรือตั้งรหัสผ่านไม่ได้</p>
     <label>อีเมลเจ้าหน้าที่<input name="email" type="email" autocomplete="username" required></label>
     <label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required></label>
@@ -80,6 +81,14 @@
       <div class="card" id="step">
         <h2 id="stepTitle"></h2>
         <div id="timeline"></div>
+        <div class="grid two" data-for="trip">
+          <label>เลขไมล์ออก<input name="mileageOut" inputmode="numeric" maxlength="9"></label>
+          <label>เลขไมล์กลับ<input name="mileageIn" inputmode="numeric" maxlength="9"></label>
+          <label class="full">หมายเหตุคนขับ<input name="driverNote" maxlength="500"></label>
+        </div>
+        <div class="row" id="actions"></div>
+        <details id="arrange">
+        <summary>ความเห็น รถ คนขับ และหมายเหตุ</summary>
         <div data-for="head">
           <label>ความเห็นหัวหน้างานยานพาหนะ<select name="opinionChoice"></select></label>
           <label id="otherBox" hidden>ระบุความเห็นอื่น ๆ<input name="opinionOther" maxlength="300"></label>
@@ -89,17 +98,13 @@
           </div>
           <div id="overlap" class="warn" hidden><p></p><label class="check"><input type="checkbox" name="allowOverlap" value="yes"><span>ยืนยันใช้รถหรือคนขับซ้อนกัน</span></label></div>
         </div>
-        <div class="grid" data-for="trip">
-          <label>เลขไมล์ออก<input name="mileageOut" inputmode="numeric" maxlength="9"></label>
-          <label>เลขไมล์กลับ<input name="mileageIn" inputmode="numeric" maxlength="9"></label>
-          <label>หมายเหตุคนขับ<input name="driverNote" maxlength="500"></label>
-        </div>
         <label>หมายเหตุถึงผู้ขอ (ต้องกรอกถ้าไม่อนุมัติ)<textarea name="staffNote" maxlength="500"></textarea></label>
-        <div class="row" id="actions"></div>
+        <button id="saveArrange">บันทึกโดยไม่เปลี่ยนสถานะ</button>
+        </details>
       </div>
       <div class="row" id="papers"></div>
       <div id="evidence" hidden><h2>หลักฐานการจอง</h2><div class="row" id="files"></div></div>
-      <details>
+      <details id="edit">
         <summary>แก้ไขข้อมูลคำขอหรือสถานะ</summary>
         <label>สถานะ<select name="status"></select></label>
         <h2>ผู้ขอ</h2>
