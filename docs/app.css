@@ -93,6 +93,8 @@ button.big{width:100%;min-height:52px;font-size:17px}
 #step2 h2:not(:first-child){margin-top:18px}
 #step2 h2{margin-bottom:8px}
 
+.help{text-align:center;margin-top:24px}
+
 /* รถ */
 .fleet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .veh{background:var(--card);border-radius:14px;padding:14px;position:relative}

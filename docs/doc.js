@@ -61,14 +61,14 @@ function documentHtml(r) {
 function jobHtml(j) {
   const rows = [['คนขับ', j.driver], ['รถ', j.vehicle], ['งาน', j.opinion], ['ไปที่', j.destination], ['ออก', long(j.startDate) + ' เวลา ' + time(j.startTime)], ['กลับ', long(j.endDate) + ' เวลา ' + time(j.endTime)],
     ['ผู้โดยสาร', 'ครู ' + j.teachers + ' คน นักเรียน ' + j.students + ' คน'], ['ผู้ควบคุมรถ', j.controller], ['ผู้ขอ', j.name + ' โทร. ' + j.phone]];
-  return `<div class="job"><div><h1>ใบสั่งงานพนักงานขับรถ</h1><p>อ้างอิง บท.04 เลขที่ ${esc(j.no)}</p>
+  return `<div class="job"><div><h1>ใบสั่งงานพนักงานขับรถ</h1><p>อ้างอิงเลขที่ ${esc(j.no)}</p>
     <dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl></div>
     <div class="scan"><div class="qr">${qr(pageLink('driver.html', no, key))}</div><b>${esc(j.no)}</b><br>สแกนเพื่อรับงาน<br>เริ่มเดินทาง และปิดงาน</div></div>`;
 }
 
 $('#print').onclick = () => print();
 call(isJob ? 'getJob' : 'getDocument', no, key).then((r) => {
-  document.title = (isJob ? 'ใบสั่งงาน ' : 'บท04 ') + r.no.replace('/', '-');
+  document.title = (isJob ? 'ใบสั่งงาน ' : 'บันทึกข้อความ ') + r.no.replace(/\//g, '-');
   $('#a4').innerHTML = isJob ? jobHtml(r) : documentHtml(r);
   $('#a4').hidden = false;
 }, (e) => message(e.message, true));

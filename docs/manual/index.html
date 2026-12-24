@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>คู่มือระบบขอใช้รถโรงเรียน</title>
+<link rel="icon" href="../logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<main>
+<section class="slide cover" id="start" data-part="start">
+  <img src="../logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
+  <h1>คู่มือระบบขอใช้รถโรงเรียน</h1>
+  <p>โรงเรียนบางพลีราษฎร์บำรุง</p>
+  <nav aria-label="เลือกคู่มือ"><a href="#teacher"><b>ครูและบุคลากร</b><span>ขอใช้รถ ติดตามสถานะ และดาวน์โหลด บท.04</span></a><a href="#staff"><b>เจ้าหน้าที่</b><span>จัดรถ บันทึกผลอนุมัติ พิมพ์เอกสาร และรายงาน</span></a><a href="#driver"><b>พนักงานขับรถ</b><span>สแกน QR รับงาน เริ่มเดินทาง และปิดงาน</span></a></nav>
+</section>
+<section class="slide flow" id="flow" data-part="start">
+  <h2>คำขอหนึ่งรายการผ่าน 6 ขั้นตอน</h2>
+  <ol><li><b>ส่งคำขอ</b><span>ครูกรอกแบบขอใช้รถ ระบบออกเลขที่ เช่น บท.04/001/2570</span></li><li><b>หัวหน้างาน</b><span>ให้ความเห็น จัดรถและคนขับ</span></li><li><b>รอง ผอ.</b><span>พิจารณา</span></li><li><b>ผอ.</b><span>อนุมัติ เอกสาร บท.04 พร้อมใช้</span></li><li><b>เดินทาง</b><span>คนขับรับงานและบันทึกเลขไมล์ออก</span></li><li><b>ปิดงาน</b><span>คนขับบันทึกเลขไมล์กลับ</span></li></ol>
+  <p class="note">ผู้อนุมัติไม่ต้องเข้าระบบ เจ้าหน้าที่นำเอกสารเสนอแล้วบันทึกผลแทน ผู้ขอได้รับอีเมลแจ้งเมื่อสถานะเปลี่ยน เลขที่เริ่ม 001 ใหม่ทุกปีงบประมาณ (1 ตุลาคม)</p>
+</section>
+<section class="slide part" id="teacher" data-part="teacher">
+  <h2>สำหรับครูและบุคลากร</h2><p>เปิด <a href="../">gmbp.github.io/CarBPBK</a> ได้ทั้งบนคอมพิวเตอร์และมือถือ ไม่ต้องมีรหัสผ่าน</p>
+  <ul><li><a href="#t-enter">เข้าใช้งานครั้งแรก</a></li><li><a href="#t-home">ดูรถว่าง</a></li><li><a href="#t-form">กรอกแบบขอใช้รถ</a></li><li><a href="#t-sign">แนบเอกสาร เซ็นชื่อ และส่ง</a></li><li><a href="#t-mine">ติดตามสถานะ</a></li><li><a href="#t-done">ดาวน์โหลด บท.04</a></li><li><a href="#t-help">แก้ไข ยกเลิก และคำถามที่พบบ่อย</a></li></ul>
+</section>
+<section class="slide small" id="t-enter" data-part="teacher">
+  <h2>เข้าใช้งานครั้งแรก</h2>
+  <div class="body">
+    <div class="say"><ol><li>กรอกอีเมลโรงเรียนที่ลงท้ายด้วย @bp-school.ac.th</li><li>กรอกชื่อ-สกุล ชื่อนี้จะอยู่ในเอกสาร บท.04</li><li>กด “เข้าใช้งาน” ครั้งต่อไประบบจำไว้ให้ในเครื่องนี้</li></ol><p class="note">ใช้เครื่องร่วมกับผู้อื่น ให้กด “เปลี่ยนผู้ใช้” ที่มุมขวาบนเมื่อใช้เสร็จ</p></div>
+    <figure><a href="img/t-enter.webp" target="_blank" rel="noopener"><img src="img/t-enter.webp" width="750" height="923" alt="หน้ากรอกอีเมลและชื่อ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="t-home" data-part="teacher">
+  <h2>ดูว่ารถคันไหนว่าง</h2>
+  <div class="body">
+    <div class="say"><ol><li>สรุปจำนวนรถว่างและรถที่กำลังใช้งาน</li><li>สถานะของรถแต่ละคัน และว่างถึงเมื่อไร</li><li>กด “ขอใช้รถ” เพื่อกรอกคำขอ</li><li>กด “ตารางรถ” เพื่อดูการจองทั้งเดือน</li></ol><p class="note">บนมือถือ เมนูอยู่ด้านล่างของจอ</p></div>
+    <figure><a href="img/t-home.webp" target="_blank" rel="noopener"><img src="img/t-home.webp" width="1800" height="1170" alt="หน้าภาพรวม" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="t-day" data-part="teacher">
+  <h2>ดูตารางเวลาของแต่ละวัน</h2>
+  <div class="body">
+    <div class="say"><ol><li>เลือกวันที่ต้องการ หรือกดลูกศรเลื่อนทีละวัน</li><li>แถบสีคือช่วงเวลาที่รถถูกจอง สีบอกสถานะตามคำอธิบายด้านล่างตาราง</li></ol><p class="note">ทุกคนเห็นเฉพาะรถและเวลา ไม่เห็นชื่อผู้ขอ สถานที่ หรือคนขับ</p></div>
+    <figure><a href="img/t-day.webp" target="_blank" rel="noopener"><img src="img/t-day.webp" width="1800" height="1170" alt="ตารางเวลารายวัน" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="t-form" data-part="teacher">
+  <h2>กรอกแบบขอใช้รถ</h2>
+  <div class="body">
+    <div class="say"><ol><li>หน่วยงาน ตำแหน่ง และเบอร์ติดต่อ</li><li>วัตถุประสงค์และสถานที่ปลายทาง</li><li>วันและเวลาที่ออก กับวันและเวลาที่กลับถึงโรงเรียน</li><li>ประเภทรถ จำนวนครูและนักเรียน ผู้ควบคุมรถ และต้องการคนขับหรือไม่</li><li>เมื่อใส่เวลาแล้ว ด้านนี้จะแสดงรถที่ว่างในช่วงนั้น</li></ol><p class="note">กรอกครบแล้วกด “ถัดไป: เอกสารและลายเซ็น”</p></div>
+    <figure><a href="img/t-form.webp" target="_blank" rel="noopener"><img src="img/t-form.webp" width="1800" height="1170" alt="แบบขอใช้รถตอนที่ 1" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="t-sign" data-part="teacher">
+  <h2>แนบเอกสาร เซ็นชื่อ และส่ง</h2>
+  <div class="body">
+    <div class="say"><ol><li>แนบบันทึกขออนุญาตไปราชการ เป็น PDF หรือรูปภาพ ไม่เกิน 3 ไฟล์ ไฟล์ละไม่เกิน 5 MB</li><li>เซ็นชื่อด้วยนิ้วหรือเมาส์ ถ้าไม่เซ็นตรงนี้ ให้เซ็นในเอกสารที่พิมพ์</li><li>อ่านและยอมรับระเบียบการใช้รถ</li><li>กด “ส่งคำขอ” จะได้เลขที่ และอีเมลยืนยัน</li></ol></div>
+    <figure><a href="img/t-sign.webp" target="_blank" rel="noopener"><img src="img/t-sign.webp" width="1800" height="1170" alt="แบบขอใช้รถตอนที่ 2" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="t-mine" data-part="teacher">
+  <h2>ติดตามสถานะคำขอ</h2>
+  <div class="body">
+    <div class="say"><ol><li>วงกลมสีเขียว คือขั้นที่ผ่านแล้ว พร้อมวันที่</li><li>วงกลมสีน้ำเงิน คือขั้นที่กำลังรอ</li></ol><p class="note">ถ้าไม่อนุมัติ วงกลมขั้นนั้นจะเป็นสีแดง และมีเหตุผลอยู่ด้านล่าง</p></div>
+    <figure><a href="img/t-mine.webp" target="_blank" rel="noopener"><img src="img/t-mine.webp" width="1800" height="1170" alt="หน้าสถานะคำขอ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide two" id="t-done" data-part="teacher">
+  <h2>ดาวน์โหลดบันทึกข้อความ บท.04</h2>
+  <div class="body">
+    <div class="say"><ol><li>เมื่ออนุมัติครบ กด “ดาวน์โหลด บท.04 (PDF)” แล้วกด “พิมพ์ หรือบันทึกเป็น PDF” ในหน้าที่เปิดขึ้น</li><li>หรือกดส่งเอกสารเข้าอีเมลของท่าน</li></ol><p class="note">ปุ่มดาวน์โหลดมีเฉพาะในเครื่องที่ใช้ส่งคำขอ เครื่องอื่นให้ใช้ปุ่มส่งเข้าอีเมล</p></div>
+    <figure><a href="img/t-done.webp" target="_blank" rel="noopener"><img src="img/t-done.webp" width="1800" height="1170" alt="ปุ่มดาวน์โหลดเอกสาร" loading="lazy"></a><a href="img/doc.webp" target="_blank" rel="noopener" class="tall"><img src="img/doc.webp" width="1092" height="1612" alt="ตัวอย่างบันทึกข้อความ บท.04" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide faq" id="t-help" data-part="teacher">
+  <h2>แก้ไข ยกเลิก และคำถามที่พบบ่อย</h2>
+  <dl>
+    <div><dt>กรอกข้อมูลผิด หรือต้องการยกเลิก</dt><dd>ติดต่อเจ้าหน้าที่งานยานพาหนะ แจ้งเลขที่คำขอ ผู้ขอแก้ไขเองในระบบไม่ได้</dd></div>
+    <div><dt>ไม่ได้รับอีเมลแจ้ง</dt><dd>ดูในจดหมายขยะ และดูสถานะล่าสุดได้ที่เมนู “สถานะคำขอ”</dd></div>
+    <div><dt>เปลี่ยนเครื่องแล้วไม่เห็นคำขอ</dt><dd>กรอกอีเมลเดิมที่ใช้ส่งคำขอ รายการจะกลับมา</dd></div>
+    <div><dt>อยากได้รถคันที่ต้องการ</dt><dd>ผู้ขอเลือกได้เฉพาะประเภทรถ หัวหน้างานยานพาหนะเป็นผู้จัดรถและคนขับ</dd></div>
+  </dl>
+</section>
+<section class="slide part" id="staff" data-part="staff">
+  <h2>สำหรับเจ้าหน้าที่</h2><p>เปิด <a href="../staff.html">gmbp.github.io/CarBPBK/staff.html</a> หรือกด “สำหรับเจ้าหน้าที่” ในหน้าแรก</p>
+  <ul><li><a href="#s-login">เข้าส่วนเจ้าหน้าที่</a></li><li><a href="#s-tables">ตั้งค่าข้อมูลหลัก</a></li><li><a href="#s-home">ภาพรวมวันนี้</a></li><li><a href="#s-queue">ค้นหาคำขอ</a></li><li><a href="#s-assign">จัดรถและคนขับ</a></li><li><a href="#s-print">พิมพ์ บท.04 เสนอลงนาม</a></li><li><a href="#s-approve">บันทึกผลอนุมัติ</a></li><li><a href="#s-ready">ออกใบสั่งงานคนขับ</a></li><li><a href="#s-book">จองรถแทนผู้อื่น</a></li><li><a href="#s-delete">แก้ไข ยกเลิก และลบ</a></li><li><a href="#s-cal">ปฏิทิน</a></li><li><a href="#s-report">รายงาน</a></li></ul>
+</section>
+<section class="slide two" id="s-login" data-part="staff">
+  <h2>เข้าส่วนเจ้าหน้าที่</h2>
+  <div class="body">
+    <div class="say"><ol><li>กรอกอีเมลที่อยู่ในรายชื่อเจ้าหน้าที่</li><li>กด “ส่งรหัส” แล้วเปิดอีเมลดูรหัส 8 หลัก กรอกในหน้าถัดไปภายใน 10 นาที</li></ol><p class="note">ใช้งานได้ 12 ชั่วโมงหรือจนปิดแท็บ ห้ามบอกรหัสกับผู้อื่น</p></div>
+    <figure><a href="img/s-login.webp" target="_blank" rel="noopener"><img src="img/s-login.webp" width="750" height="788" alt="หน้าขอรหัสเจ้าหน้าที่" loading="lazy"></a><a href="img/s-code.webp" target="_blank" rel="noopener"><img src="img/s-code.webp" width="750" height="405" alt="หน้ากรอกรหัส 8 หลัก" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-tables" data-part="staff">
+  <h2>ตั้งค่าข้อมูลหลัก: รถและคนขับ</h2>
+  <div class="body">
+    <div class="say"><ol><li>กด “+ เพิ่ม” แล้วกรอกทะเบียน ประเภท รุ่น และจำนวนที่นั่ง</li><li>กดบันทึกทุกครั้งหลังแก้ไข</li><li>“ลบแถว” แล้วกดบันทึก เพื่อนำออกถาวร ถ้าหยุดใช้ชั่วคราว ให้เลือก “ปิด” ในช่องใช้งาน</li><li>เพิ่มพนักงานขับรถในส่วนถัดไปด้วยวิธีเดียวกัน</li></ol></div>
+    <figure><a href="img/s-tables.webp" target="_blank" rel="noopener"><img src="img/s-tables.webp" width="1800" height="1170" alt="ข้อมูลหลัก รายการรถ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-approvers" data-part="staff">
+  <h2>ตั้งค่าข้อมูลหลัก: ผู้อนุมัติและสิทธิ์</h2>
+  <div class="body">
+    <div class="say"><ol><li>ใส่ชื่อและตำแหน่งของผู้อนุมัติทั้ง 3 ขั้น ตามที่ต้องการให้ขึ้นใน บท.04</li><li>เลือกรูปลายเซ็น ถ้าต้องการให้ระบบใส่ในเอกสารเมื่อบันทึกว่าอนุญาต</li></ol><p class="note">ด้านล่างสุดคือรายชื่อเจ้าหน้าที่ สิทธิ์ “แก้ไข” ทำได้ทุกอย่าง สิทธิ์ “ดูอย่างเดียว” เหมาะกับผู้บริหาร</p></div>
+    <figure><a href="img/s-approvers.webp" target="_blank" rel="noopener"><img src="img/s-approvers.webp" width="1800" height="1170" alt="ข้อมูลหลัก ผู้อนุมัติ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-home" data-part="staff">
+  <h2>ภาพรวมวันนี้</h2>
+  <div class="body">
+    <div class="say"><ol><li>จำนวนคำขอที่รอ เที่ยวเดินทางวันนี้ และรถว่าง</li><li>คำขอที่รอดำเนินการ กดเพื่อเปิดได้ทันที</li><li>รถที่ออกเดินทางวันนี้</li><li>สถานะรถตอนนี้ พร้อมชื่อคนขับ</li></ol></div>
+    <figure><a href="img/s-home.webp" target="_blank" rel="noopener"><img src="img/s-home.webp" width="1800" height="1170" alt="หน้าภาพรวมของเจ้าหน้าที่" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-queue" data-part="staff">
+  <h2>ค้นหาคำขอ</h2>
+  <div class="body">
+    <div class="say"><ol><li>พิมพ์เลขที่ ชื่อ หรือสถานที่ ใช้เครื่องสแกน QR บนเอกสารได้ด้วย</li><li>เลือกดูเฉพาะสถานะที่ต้องการ</li><li>เปิดคำขอเพื่อดำเนินการ</li><li>พิมพ์ บท.04 ได้จากหน้านี้ทุกสถานะ</li></ol></div>
+    <figure><a href="img/s-queue.webp" target="_blank" rel="noopener"><img src="img/s-queue.webp" width="1800" height="1170" alt="รายการคำขอทั้งหมด" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-assign" data-part="staff">
+  <h2>จัดรถและคนขับ (ขั้นหัวหน้างาน)</h2>
+  <div class="body">
+    <div class="say"><ol><li>เลือกความเห็นหัวหน้างานยานพาหนะ</li><li>เลือกรถที่จัดให้</li><li>เลือกพนักงานขับรถ</li><li>กด “บันทึกและส่งต่อรองผู้อำนวยการ”</li></ol><p class="note">ถ้ารถหรือคนขับมีงานซ้อนเวลา ระบบจะเตือนและให้ยืนยันก่อนบันทึก</p></div>
+    <figure><a href="img/s-assign.webp" target="_blank" rel="noopener"><img src="img/s-assign.webp" width="1800" height="1170" alt="หน้าจัดรถและคนขับ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide plain" id="s-print" data-part="staff">
+  <h2>พิมพ์ บท.04 เสนอลงนาม</h2>
+  <div class="body">
+    <div class="say"><ol><li>กด “พิมพ์ บท.04” ในคำขอ ไม่ต้องรออนุมัติครบ</li><li>เลือกกระดาษ A4 และปิดหัวกระดาษกับท้ายกระดาษของเบราว์เซอร์</li><li>ขั้นที่ยังไม่พิจารณาจะเว้นว่างให้ลงนาม และมีข้อความท้ายหน้าว่าพิมพ์ก่อนอนุมัติครบ</li></ol></div>
+    <figure><a href="img/doc-draft.webp" target="_blank" rel="noopener" class="tall"><img src="img/doc-draft.webp" width="1092" height="1612" alt="บท.04 ที่ยังไม่อนุมัติครบ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-approve" data-part="staff">
+  <h2>บันทึกผลของรอง ผอ. และ ผอ.</h2>
+  <div class="body">
+    <div class="say"><ol><li>ผู้อนุมัติอนุญาต กด “อนุญาต” คำขอจะไปขั้นถัดไป</li><li>ไม่อนุญาต กด “ไม่อนุญาต”</li><li>ต้องกรอกเหตุผลก่อน ผู้ขอจะเห็นข้อความนี้</li><li>พิมพ์เอกสารซ้ำได้ตลอด</li></ol><p class="note">ทำแบบเดียวกันทั้งขั้นรอง ผอ. และ ผอ. ระบบแจ้งผู้ขอทางอีเมลทุกครั้ง</p></div>
+    <figure><a href="img/s-approve.webp" target="_blank" rel="noopener"><img src="img/s-approve.webp" width="1800" height="1170" alt="หน้าบันทึกผลอนุมัติ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide two" id="s-ready" data-part="staff">
+  <h2>ออกใบสั่งงานให้คนขับ</h2>
+  <div class="body">
+    <div class="say"><ol><li>พิมพ์ บท.04 ฉบับที่อนุมัติแล้ว</li><li>พิมพ์ “ใบสั่งงานคนขับ + QR” ให้คนขับของงานนั้น</li><li>ถ้าคนขับไม่สะดวกใช้มือถือ เจ้าหน้าที่กดเริ่มเดินทางและปิดงานแทนได้</li></ol><p class="note">เปลี่ยนคนขับเมื่อไร ต้องพิมพ์ใบสั่งงานใหม่ เพราะ QR ใบเดิมจะใช้ไม่ได้</p></div>
+    <figure><a href="img/s-ready.webp" target="_blank" rel="noopener"><img src="img/s-ready.webp" width="1800" height="1170" alt="คำขอที่อนุมัติครบ" loading="lazy"></a><a href="img/d-job.webp" target="_blank" rel="noopener"><img src="img/d-job.webp" width="1260" height="840" alt="ใบสั่งงานพนักงานขับรถ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-book" data-part="staff">
+  <h2>จองรถให้ตัวเองหรือแทนผู้อื่น</h2>
+  <div class="body">
+    <div class="say"><ol><li>ใส่ชื่อและอีเมลของผู้ใช้รถ ระบบใส่ชื่อเจ้าหน้าที่ไว้ให้ก่อน</li><li>กรอกรายละเอียดการเดินทาง แล้วเลือกรถและคนขับได้เลย</li><li>ดูรถที่ว่างในช่วงเวลาที่เลือก</li></ol><p class="note">คำขอยังต้องผ่านการอนุมัติตามขั้นตอน และระบบบันทึกว่าเจ้าหน้าที่คนใดเป็นผู้จอง</p></div>
+    <figure><a href="img/s-book.webp" target="_blank" rel="noopener"><img src="img/s-book.webp" width="1800" height="1170" alt="หน้าจองรถโดยเจ้าหน้าที่" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-delete" data-part="staff">
+  <h2>แก้ไข ยกเลิก และลบคำขอ</h2>
+  <div class="body">
+    <div class="say"><ol><li>“ยกเลิกคำขอ” เมื่อไม่เดินทางแล้ว ผู้ขอยังเห็นรายการและสถานะ</li><li>“แก้ไขข้อมูลคำขอหรือสถานะ” เมื่อข้อมูลผิดหรือบันทึกผลผิดขั้น</li><li>“ลบคำขอนี้” สำหรับรายการที่ส่งผิดหรือซ้ำ กดสองครั้งเพื่อยืนยัน</li></ol><p class="note">กู้คืนรายการที่ลบได้ที่เมนูคำขอ เลือกสถานะ “ลบแล้ว” เลขที่ของรายการที่ลบจะไม่ถูกใช้ซ้ำ</p></div>
+    <figure><a href="img/s-delete.webp" target="_blank" rel="noopener"><img src="img/s-delete.webp" width="1800" height="1170" alt="ปุ่มยกเลิก แก้ไข และลบ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-cal" data-part="staff">
+  <h2>ปฏิทินใช้รถ</h2>
+  <div class="body">
+    <div class="say"><ol><li>เลื่อนดูเดือนก่อนหรือเดือนถัดไป</li><li>กดรายการเพื่อเปิดคำขอ เจ้าหน้าที่เห็นรถ คนขับ และสถานที่</li></ol></div>
+    <figure><a href="img/s-cal.webp" target="_blank" rel="noopener"><img src="img/s-cal.webp" width="1800" height="1170" alt="ปฏิทินใช้รถ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-report" data-part="staff">
+  <h2>รายงานสรุป</h2>
+  <div class="body">
+    <div class="say"><ol><li>เลือกดูเป็นเดือน หรือทั้งปีงบประมาณ</li><li>ดาวน์โหลดเป็นไฟล์ CSV เปิดใน Excel หรือ Google Sheets</li><li>สรุปจำนวนเที่ยวและระยะทาง แยกตามรถ คนขับ และสังกัด</li></ol><p class="note">ระยะทางคิดจากเลขไมล์ที่คนขับบันทึก</p></div>
+    <figure><a href="img/s-report.webp" target="_blank" rel="noopener"><img src="img/s-report.webp" width="1800" height="1170" alt="หน้ารายงาน" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide part" id="driver" data-part="driver">
+  <h2>สำหรับพนักงานขับรถ</h2><p>ใช้กล้องมือถือสแกน QR บนใบสั่งงาน ไม่ต้องกรอกอีเมลหรือรหัส</p>
+  <ul><li><a href="#d-1">รับงาน</a></li><li><a href="#d-2">เริ่มเดินทาง</a></li><li><a href="#d-3">ปิดงาน</a></li></ul>
+</section>
+<section class="slide two" id="d-1" data-part="driver">
+  <h2>รับงาน</h2>
+  <div class="body">
+    <div class="say"><ol><li>สแกน QR บนใบสั่งงาน ตรวจสถานที่ เวลา และรถ แล้วกด “รับงานนี้”</li></ol><p class="note">เก็บใบสั่งงานไว้ ใช้ QR เดิมจนปิดงาน และอย่าให้ผู้อื่นสแกน</p></div>
+    <figure><a href="img/d-job.webp" target="_blank" rel="noopener"><img src="img/d-job.webp" width="1260" height="840" alt="ใบสั่งงานพร้อม QR" loading="lazy"></a><a href="img/d-1.webp" target="_blank" rel="noopener" class="phone"><img src="img/d-1.webp" width="780" height="1560" alt="หน้ารับงานบนมือถือ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide plain" id="d-2" data-part="driver">
+  <h2>เริ่มเดินทาง</h2>
+  <div class="body">
+    <div class="say"><ol><li>สแกน QR เดิม กรอกเลขไมล์ออก</li><li>กด “เริ่มเดินทาง” ผู้ขอจะได้รับอีเมลแจ้ง</li></ol></div>
+    <figure><a href="img/d-2.webp" target="_blank" rel="noopener" class="phone"><img src="img/d-2.webp" width="780" height="1560" alt="หน้าเริ่มเดินทางบนมือถือ" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide plain" id="d-3" data-part="driver">
+  <h2>ปิดงานเมื่อกลับถึงโรงเรียน</h2>
+  <div class="body">
+    <div class="say"><ol><li>สแกน QR เดิม กรอกเลขไมล์กลับ</li><li>ใส่หมายเหตุ เช่น ค่าน้ำมัน หรือสภาพรถ ถ้ามี</li><li>กด “ปิดงาน”</li></ol><p class="note">กรอกผิดหรือเปิด QR ไม่ได้ ให้แจ้งเจ้าหน้าที่งานยานพาหนะ</p></div>
+    <figure><a href="img/d-3.webp" target="_blank" rel="noopener" class="phone"><img src="img/d-3.webp" width="780" height="1560" alt="หน้าปิดงานบนมือถือ" loading="lazy"></a></figure>
+  </div>
+</section>
+</main>
+<footer id="bar" hidden>
+  <nav aria-label="ส่วนของคู่มือ"><a href="#start" data-go="start">หน้าแรก</a><a href="#teacher" data-go="teacher">ครู</a><a href="#staff" data-go="staff">เจ้าหน้าที่</a><a href="#driver" data-go="driver">คนขับ</a></nav>
+  <span id="count" aria-live="polite"></span>
+  <div><button id="print">พิมพ์</button><button id="prev" aria-label="หน้าก่อน">‹</button><button id="next" aria-label="หน้าถัดไป">›</button></div>
+</footer>
+<script src="manual.js"></script>
+</body>
+</html>

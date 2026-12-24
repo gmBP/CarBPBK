@@ -168,11 +168,12 @@ function withLock_(fn) {
 
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'); }
 
-/** เลขที่ 000/ปีงบประมาณ เริ่มนับใหม่ทุก 1 ต.ค. ต้องเรียกภายใน withLock_ */
+/** เลขที่ บท.04/000/ปีงบประมาณ (พ.ศ.) เริ่มนับใหม่ทุก 1 ต.ค. ต้องเรียกภายใน withLock_ */
 function nextNumber_() {
   const [y, m] = now_().split('-').map(Number);
   const suffix = '/' + (y + 543 + (m >= 10 ? 1 : 0));
-  // นับคำขอที่ลบแล้วด้วย เลขที่ที่ใช้ไปแล้วต้องไม่ถูกใช้ซ้ำ
-  const last = allRows_().filter((r) => r.no.endsWith(suffix)).reduce((max, r) => Math.max(max, parseInt(r.no, 10)), 0);
-  return String(last + 1).padStart(3, '0') + suffix;
+  // นับคำขอที่ลบแล้ว และเลขแบบเดิมที่ไม่มี บท.04 ด้วย เลขที่ใช้ไปแล้วต้องไม่ถูกใช้ซ้ำ
+  const last = allRows_().filter((r) => r.no.endsWith(suffix))
+    .reduce((max, r) => Math.max(max, Number(r.no.split('/').slice(-2)[0])), 0);
+  return 'บท.04/' + String(last + 1).padStart(3, '0') + suffix;
 }
