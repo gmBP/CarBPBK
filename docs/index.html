@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>ระบบขอใช้รถโรงเรียน</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><b>ระบบขอใช้รถโรงเรียน</b><span id="who"></span><button id="switch" hidden>เปลี่ยนผู้ใช้</button></header>
+<main>
+  <div id="msg" role="status" hidden></div>
+
+  <form id="enter" hidden>
+    <img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
+    <h1>เข้าใช้งาน</h1>
+    <p>กรอกอีเมลโรงเรียนและชื่อครั้งเดียว ครั้งต่อไประบบจะจำไว้ในเครื่องนี้</p>
+    <label>อีเมลโรงเรียน<input name="email" type="email" autocomplete="email" required></label>
+    <label>ชื่อ-สกุล<input name="name" autocomplete="name" maxlength="100" required></label>
+    <button class="primary">เข้าใช้งาน</button>
+    <p class="mut">ถ้าใช้เครื่องร่วมกับผู้อื่น ให้กด "เปลี่ยนผู้ใช้" เมื่อใช้เสร็จ</p>
+  </form>
+
+  <div id="app" hidden>
+    <nav><button data-tab="mine">คำขอของฉัน</button><button data-tab="new">ขอใช้รถ</button></nav>
+    <section id="mine"><h1>คำขอของฉัน</h1><p class="mut">หากข้อมูลไม่ถูกต้องหรือต้องการยกเลิก กรุณาติดต่อเจ้าหน้าที่งานยานพาหนะ</p><div id="list"></div></section>
+    <section id="new" hidden>
+      <h1>ขอใช้รถโรงเรียน</h1>
+      <form id="request">
+        <div id="fields"></div>
+        <label class="check"><input id="policy" type="checkbox" required><span>ข้าพเจ้าได้รับอนุญาตไปราชการจากผู้อำนวยการโรงเรียน และจะปฏิบัติตามระเบียบโรงเรียนว่าด้วยการควบคุมดูแลการใช้รถโรงเรียน</span></label>
+        <button class="primary">ส่งคำขอ</button>
+      </form>
+    </section>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="index.js"></script>
+</body>
+</html>

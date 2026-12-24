@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>ระบบขอใช้รถ · ส่วนเจ้าหน้าที่</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><b>ระบบขอใช้รถ · ส่วนเจ้าหน้าที่</b><span id="who"></span><button id="signout" hidden>ออกจากระบบ</button></header>
+<main>
+  <div id="msg" role="status" hidden></div>
+  <form id="ask" hidden>
+    <h1>เข้าส่วนเจ้าหน้าที่</h1>
+    <p>ระบบจะส่งรหัส 8 หลักไปที่อีเมลของท่าน ใช้ได้เฉพาะอีเมลในรายชื่อเจ้าหน้าที่</p>
+    <label>อีเมลเจ้าหน้าที่<input name="email" type="email" autocomplete="email" required></label>
+    <button class="primary">ส่งรหัส</button>
+  </form>
+  <form id="verify" hidden>
+    <h1>กรอกรหัสจากอีเมล</h1>
+    <label>รหัส 8 หลัก<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
+    <div class="row"><button class="primary">เข้าใช้งาน</button><button type="button" id="again">ใช้อีเมลอื่นหรือขอรหัสใหม่</button></div>
+  </form>
+  <section id="queue" hidden>
+    <h1>คำขอทั้งหมด</h1>
+    <div class="grid">
+      <label>ค้นหา<input id="search" type="search" placeholder="เลขที่ ชื่อ หรือสถานที่"></label>
+      <label>สถานะ<select id="filter"></select></label>
+    </div>
+    <div id="list"></div>
+  </section>
+  <section id="detail" hidden>
+    <button id="back">‹ กลับ</button>
+    <h1 id="title"></h1>
+    <form id="form">
+      <h2>การพิจารณาและจัดรถ</h2>
+      <div class="grid">
+        <label>สถานะ<select name="status"></select></label>
+        <label>รถที่จัดให้<select name="vehicle"></select></label>
+        <label>พนักงานขับรถ<select name="driver"></select></label>
+      </div>
+      <label>หมายเหตุถึงผู้ขอ (เช่น เหตุผลที่ไม่อนุมัติ)<textarea name="staffNote" maxlength="500"></textarea></label>
+      <h2>ผู้ขอ</h2>
+      <div class="grid">
+        <label>ชื่อ-สกุล<input name="name" maxlength="100" required></label>
+        <label>อีเมล<input name="email" type="email" required></label>
+      </div>
+      <div id="fields"></div>
+      <button class="primary">บันทึกและแจ้งผู้ขอทางอีเมล</button>
+    </form>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="staff.js"></script>
+</body>
+</html>

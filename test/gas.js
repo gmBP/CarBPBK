@@ -46,21 +46,21 @@ class Sheet {
 }
 
 function createApp({ existing, now = '2026-12-24T03:00:00Z', owner = 'owner@bp-school.ac.th' } = {}) {
-  const app = { now: new Date(now).getTime(), visitor: owner, mail: [], mailDown: false, books: {}, props: {}, cache: {} };
+  const app = { now: new Date(now).getTime(), mail: [], mailDown: false, books: {}, props: {}, cache: {} };
   class FakeDate extends Date {
     constructor(...a) { if (a.length) super(...a); else super(app.now); }
     static now() { return app.now; }
   }
   if (existing) { app.books.mine = existing; app.props.SHEET_ID = 'mine'; }
-  const user = (email) => ({ getEmail: () => email });
   const context = vm.createContext({
     Date: FakeDate,
     console: { log() {}, error() {} },
-    Session: { getActiveUser: () => user(app.visitor), getEffectiveUser: () => user(owner) },
+    Session: { getEffectiveUser: () => ({ getEmail: () => owner }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => app.props[k] || null, setProperty: (k, v) => { app.props[k] = v; } }) },
     CacheService: { getScriptCache: () => ({
       get: (k) => (app.cache[k] && app.cache[k].until > app.now ? app.cache[k].v : null),
       put: (k, v, s) => { app.cache[k] = { v, until: app.now + s * 1000 }; },
+      remove: (k) => { delete app.cache[k]; },
     }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     MailApp: { sendEmail: (m) => { if (app.mailDown) throw new Error('quota'); app.mail.push(m); } },
@@ -79,35 +79,25 @@ function createApp({ existing, now = '2026-12-24T03:00:00Z', owner = 'owner@bp-s
         return s.slice(0, 10) + ' ' + s.slice(11, 19);
       },
     },
-    HtmlService: {
-      createHtmlOutputFromFile: (f) => ({ getContent: () => read(f + '.html') }),
-      createTemplateFromFile: (f) => {
-        const t = {};
-        t.evaluate = () => {
-          const html = read(f + '.html').replace(/<\?!=(.*?)\?>/g, (_, code) => vm.runInContext('(data) => (' + code + ')', context)(t.data));
-          const out = { html, setTitle: () => out, addMetaTag: () => out };
-          return out;
-        };
-        return t;
-      },
+    ContentService: {
+      MimeType: { JSON: 'json' },
+      createTextOutput: (text) => { const out = { text, setMimeType: () => out }; return out; },
     },
   });
   for (const f of ['Store.gs', 'Mail.gs', 'Code.gs']) vm.runInContext(read(f), context, { filename: f });
 
-  // เรียกเหมือน google.script.run: ฟังก์ชันที่ลงท้ายด้วย _ เรียกไม่ได้ และข้อมูลผ่าน JSON
-  app.run = (name, ...args) => {
-    if (name.endsWith('_') || typeof context[name] !== 'function') throw new Error('not callable: ' + name);
-    const out = context[name](...JSON.parse(JSON.stringify(args)));
-    return out === undefined ? null : JSON.parse(JSON.stringify(out));
+  // เรียกเหมือนหน้าเว็บ: ส่งข้อความ JSON เข้า doPost แล้วอ่าน JSON กลับ
+  app.post = (body) => JSON.parse(context.doPost({ postData: { contents: body } }).text);
+  app.run = (action, ...args) => {
+    const out = app.post(JSON.stringify({ action, args }));
+    if (out.error) throw Object.assign(new Error(out.error), { signIn: out.signIn });
+    return out.data;
   };
-  app.page = (parameter) => context.doGet({ parameter }).html;
   app.sheet = (name) => app.books.book.getSheetByName(name);
-  app.publicFunctions = () => Object.keys(context).filter((k) => typeof context[k] === 'function' && k !== 'Date' && !k.endsWith('_'));
-  app.token = (m) => decodeURIComponent(m.body.match(/\?edit=(\S+)/)[1]);
+  app.code = () => app.mail.at(-1).body.match(/\d{8}/)[0];
+  app.signIn = (email = owner) => app.run('staffVerifyCode', app.run('staffRequestCode', email), app.code()).token;
 
-  app.run('setup');
-  app.props.PUBLIC_URL = 'https://script.google.com/macros/s/TEST/exec';
-  app.visitor = '';
+  context.setup();
   return app;
 }
 

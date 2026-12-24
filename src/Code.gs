@@ -1,31 +1,41 @@
-// หน้าเว็บและฟังก์ชันที่หน้าเว็บเรียกได้
+// ระบบหลังบ้าน: หน้าเว็บอยู่บน GitHub Pages (โฟลเดอร์ docs/) และเรียกเข้ามาทาง doPost
 //
-// ผู้ขอ:       submitRequest, getMyRequests, sendEditLink  (ไม่มีฟังก์ชันแก้ไข)
-// ลิงก์อีเมล:  openEditLink, saveFromLink, cancelFromLink  (ต้องมีรหัสในลิงก์)
-// เจ้าหน้าที่:  staffLoad, staffSave                        (ต้องเป็นอีเมลในชีตเจ้าหน้าที่)
+// ลิงก์นี้เปิดสาธารณะ ใครก็เรียกได้ ทุกคำสั่งจึงต้องตรวจข้อมูลและสิทธิ์เอง
+// ผู้ขอไม่มีคำสั่งแก้ไขหรือยกเลิก คำสั่ง staff* ที่อ่านหรือแก้ข้อมูลต้องมี token ของเจ้าหน้าที่
 
-function doGet(e) {
-  const p = (e && e.parameter) || {};
-  if (p.edit) return page_('Edit', { token: p.edit });
-  if (p.page === 'staff') return page_('Staff', { email: visitor_(), allowed: isStaff_() });
-  return page_('Index', { domain: DOMAIN });
+const ACTIONS = {
+  submitRequest: submitRequest_,
+  getMyRequests: getMyRequests_,
+  staffRequestCode: staffRequestCode_,
+  staffVerifyCode: staffVerifyCode_,
+  staffLoad: staffLoad_,
+  staffSave: staffSave_,
+};
+
+function doGet() { return ContentService.createTextOutput('ระบบขอใช้รถโรงเรียน: ' + SITE_URL); }
+
+function doPost(e) {
+  let out;
+  try {
+    const call = JSON.parse(e.postData.contents);
+    if (!Object.prototype.hasOwnProperty.call(ACTIONS, call.action)) throw userError_('ไม่รู้จักคำสั่งนี้');
+    out = { data: ACTIONS[call.action].apply(null, call.args) };
+  } catch (err) {
+    if (!err.forUser) console.error(err.stack || err);
+    out = { error: err.forUser ? err.message : 'ระบบขัดข้อง กรุณาลองใหม่หรือติดต่อเจ้าหน้าที่', signIn: !!err.signIn };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function page_(file, data) {
-  const t = HtmlService.createTemplateFromFile(file);
-  t.data = JSON.stringify(Object.assign({ trips: TRIPS, vehicleTypes: VEHICLE_TYPES }, data)).replace(/</g, '\\u003c');
-  return t.evaluate().setTitle('ระบบขอใช้รถโรงเรียน').addMetaTag('viewport', 'width=device-width, initial-scale=1');
-}
-
-function include_(file) { return HtmlService.createHtmlOutputFromFile(file).getContent(); }
+/** ข้อผิดพลาดที่แสดงให้ผู้ใช้เห็นได้ ส่วนข้อผิดพลาดอื่นเก็บไว้ใน log เท่านั้น */
+function userError_(message) { return Object.assign(new Error(message), { forUser: true }); }
 
 // ---------- ผู้ขอ ----------
 
-function submitRequest(input) {
+function submitRequest_(input) {
   const r = Object.assign(validateIdentity_(input), validateTrip_(input));
-  if (r.startDate < now_().slice(0, 10)) throw new Error('วันที่ออกต้องไม่ใช่วันที่ผ่านมาแล้ว');
-  if (input.policy !== true) throw new Error('กรุณายอมรับระเบียบการใช้รถโรงเรียน');
-  publicUrl_();
+  if (r.startDate < now_().slice(0, 10)) throw userError_('วันที่ออกต้องไม่ใช่วันที่ผ่านมาแล้ว');
+  if (input.policy !== true) throw userError_('กรุณายอมรับระเบียบการใช้รถโรงเรียน');
   withLock_(() => {
     r.no = nextNumber_();
     r.createdAt = r.updatedAt = now_();
@@ -38,93 +48,77 @@ function submitRequest(input) {
   return { no: r.no, mailed: mailed };
 }
 
-/** อีเมลที่พิมพ์ไม่ใช่การยืนยันตัวตน จึงส่งกลับเฉพาะข้อมูลที่จำเป็น ไม่มีเบอร์โทรและไม่มีลิงก์แก้ไข */
-function getMyRequests(email) {
+/** อีเมลที่พิมพ์ไม่ใช่การยืนยันตัวตน จึงส่งกลับเฉพาะข้อมูลที่จำเป็น ไม่มีเบอร์โทร */
+function getMyRequests_(email) {
   const mine = checkEmail_(email);
   return allRequests_().filter((r) => r.email === mine).reverse().map((r) => {
-    const can = permissions_(r);
-    const o = { linkable: can.edit || can.cancel };
+    const o = {};
     ['no', 'status', 'destination', 'startDate', 'startTime', 'endDate', 'endTime', 'vehicleType', 'vehicle', 'driver', 'staffNote']
       .forEach((k) => { o[k] = r[k]; });
     return o;
   });
 }
 
-function sendEditLink(no, email) {
-  const r = findRequest_(String(no));
-  if (r.email !== checkEmail_(email)) throw new Error('ไม่พบคำขอเลขที่ ' + no);
-  const can = permissions_(r);
-  if (!can.edit && !can.cancel) throw new Error('คำขอนี้แก้ไขไม่ได้แล้ว กรุณาติดต่อเจ้าหน้าที่');
+// ---------- เข้าส่วนเจ้าหน้าที่ด้วยรหัสทางอีเมล ----------
+
+const CODE_MINUTES = 10;
+const CODE_TRIES = 5;
+const SESSION_HOURS = 12;
+
+function staff_() { return readRows_('staff').map((x) => x[0].toLowerCase()).filter(String); }
+
+/** ตอบเหมือนกันไม่ว่าอีเมลจะอยู่ในรายชื่อหรือไม่ เพื่อไม่ให้ใช้ค้นหาว่าใครเป็นเจ้าหน้าที่ */
+function staffRequestCode_(value) {
+  const email = checkEmail_(value);
+  const challenge = Utilities.getUuid();
   const cache = CacheService.getScriptCache();
-  const key = 'link-' + r.no;
-  if (cache.get(key)) throw new Error('เพิ่งส่งลิงก์ไปแล้ว กรุณาตรวจอีเมล หรือลองใหม่ในอีก 5 นาที');
-  if (!mailRequester_(r, 'ลิงก์แก้ไขคำขอใช้รถ', 'ลิงก์แก้ไขคำขอใช้รถของท่าน')) throw new Error('ส่งอีเมลไม่สำเร็จ กรุณาลองใหม่ภายหลัง');
-  cache.put(key, '1', 300);
-}
-
-// ---------- ลิงก์แก้ไขจากอีเมล ----------
-
-/** ผู้ขอแก้ไขได้จนกว่าหัวหน้างานจะพิจารณา และยกเลิกได้จนกว่าจะออกเดินทาง */
-function permissions_(r) {
-  return {
-    edit: r.status === STATUS.HEAD,
-    cancel: [STATUS.HEAD, STATUS.DEPUTY, STATUS.DIRECTOR, STATUS.APPROVED].indexOf(r.status) >= 0,
-  };
-}
-
-function openEditLink(token) {
-  const r = requestFromToken_(token);
-  return { request: r, can: permissions_(r) };
-}
-
-function saveFromLink(token, input) {
-  const trip = validateTrip_(input);
-  let r, changes;
-  withLock_(() => {
-    r = requestFromToken_(token);
-    if (!permissions_(r).edit) throw new Error('คำขอนี้แก้ไขไม่ได้แล้ว กรุณาติดต่อเจ้าหน้าที่');
-    if (trip.startDate !== r.startDate && trip.startDate < now_().slice(0, 10)) throw new Error('วันที่ออกต้องไม่ใช่วันที่ผ่านมาแล้ว');
-    changes = applyChanges_(r, trip, input.updatedAt, r.email);
+  if (staff_().indexOf(email) < 0 || cache.get('wait-' + email)) return challenge;
+  cache.put('wait-' + email, '1', 60);
+  const code = String(parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) % 100000000).padStart(8, '0');
+  cache.put('code-' + challenge, JSON.stringify({ email: email, code: code, tries: CODE_TRIES }), CODE_MINUTES * 60);
+  MailApp.sendEmail({
+    to: email, name: SENDER, subject: 'รหัสเข้าส่วนเจ้าหน้าที่ ระบบขอใช้รถ',
+    body: 'รหัสของท่านคือ ' + code + '\n\nใช้ได้ ' + CODE_MINUTES + ' นาที ห้ามบอกรหัสนี้กับผู้อื่น\nหากท่านไม่ได้ขอรหัส ไม่ต้องทำอะไร',
   });
-  if (!changes) return { mailed: true, unchanged: true };
-  const mailed = mailRequester_(r, 'แก้ไขคำขอใช้รถแล้ว', 'บันทึกการแก้ไขแล้ว', changes);
-  mailStaff_(r, 'ผู้ขอแก้ไขคำขอใช้รถ', r.name + ' แก้ไขคำขอ', changes);
-  return { mailed: mailed };
+  return challenge;
 }
 
-function cancelFromLink(token) {
-  let r;
-  withLock_(() => {
-    r = requestFromToken_(token);
-    if (!permissions_(r).cancel) throw new Error('คำขอนี้ยกเลิกไม่ได้แล้ว กรุณาติดต่อเจ้าหน้าที่');
-    applyChanges_(r, { status: STATUS.CANCELLED }, r.updatedAt, r.email);
+function staffVerifyCode_(challenge, code) {
+  const key = 'code-' + String(challenge);
+  const cache = CacheService.getScriptCache();
+  // ล็อกเพื่อให้นับจำนวนครั้งที่ลองได้ถูกต้องแม้ยิงเข้ามาพร้อมกัน
+  const email = withLock_(() => {
+    const saved = JSON.parse(cache.get(key));
+    if (!saved) return '';
+    if (saved.code === String(code)) { cache.remove(key); return saved.email; }
+    saved.tries -= 1;
+    if (saved.tries > 0) cache.put(key, JSON.stringify(saved), CODE_MINUTES * 60); else cache.remove(key);
+    return '';
   });
-  const mailed = mailRequester_(r, 'ยกเลิกคำขอใช้รถแล้ว', 'ยกเลิกคำขอเรียบร้อยแล้ว');
-  mailStaff_(r, 'ผู้ขอยกเลิกคำขอใช้รถ', r.name + ' ยกเลิกคำขอ');
-  return { mailed: mailed };
+  if (!email) throw userError_('รหัสไม่ถูกต้องหรือหมดอายุ ถ้าลองหลายครั้งแล้ว กรุณาขอรหัสใหม่');
+  const expires = Date.now() + SESSION_HOURS * 3600000;
+  return { email: email, token: [email, expires, sign_(email + '|' + expires)].join('|') };
+}
+
+function sign_(text) {
+  const secret = PropertiesService.getScriptProperties().getProperty('SECRET');
+  if (!secret) throw userError_('ยังไม่ได้ตั้งค่าระบบ ให้เจ้าของระบบรันฟังก์ชัน setup ก่อน');
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(text, secret));
+}
+
+/** คืนอีเมลเจ้าหน้าที่ ตรวจรายชื่อทุกครั้ง ลบชื่อออกจากชีตแล้วใช้ต่อไม่ได้ทันที */
+function requireStaff_(token) {
+  const [email, expires, signature] = String(token).split('|');
+  if (!signature || !(Number(expires) > Date.now()) || sign_(email + '|' + expires) !== signature || staff_().indexOf(email) < 0) {
+    throw Object.assign(userError_('กรุณาเข้าส่วนเจ้าหน้าที่อีกครั้ง'), { signIn: true });
+  }
+  return email;
 }
 
 // ---------- เจ้าหน้าที่ ----------
 
-/** อีเมลที่ Google ยืนยันแล้ว ว่างเมื่อเข้าผ่านลิงก์สาธารณะ ห้ามใช้ getEffectiveUser เพราะคืนค่าเจ้าของระบบเสมอ */
-function visitor_() { return Session.getActiveUser().getEmail().toLowerCase(); }
-
-function staff_() {
-  return readRows_('staff').filter((x) => x[0]).map((x) => ({ email: x[0].toLowerCase(), name: x[1] }));
-}
-
-function isStaff_() {
-  const email = visitor_();
-  return !!email && staff_().some((s) => s.email === email);
-}
-
-function requireStaff_() {
-  if (!isStaff_()) throw new Error('หน้านี้สำหรับเจ้าหน้าที่เท่านั้น');
-  return visitor_();
-}
-
-function staffLoad() {
-  requireStaff_();
+function staffLoad_(token) {
+  requireStaff_(token);
   return {
     requests: allRequests_().reverse(),
     statuses: STATUSES,
@@ -133,8 +127,8 @@ function staffLoad() {
   };
 }
 
-function staffSave(no, input) {
-  const who = requireStaff_();
+function staffSave_(token, no, input) {
+  const who = requireStaff_(token);
   const next = Object.assign(validateIdentity_(input), validateTrip_(input), {
     status: oneOf_(input.status, STATUSES, LABEL.status),
     vehicle: text_(input.vehicle, LABEL.vehicle, 100),
@@ -157,7 +151,7 @@ function staffSave(no, input) {
 
 /** แก้ r ให้เป็นค่าใหม่ บันทึกพร้อมประวัติ คืนรายการที่เปลี่ยน ('' ถ้าไม่มี) ต้องเรียกภายใน withLock_ */
 function applyChanges_(r, next, seenUpdatedAt, who) {
-  if (seenUpdatedAt !== r.updatedAt) throw new Error('มีการแก้ไขคำขอนี้ระหว่างที่ท่านเปิดอยู่ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง');
+  if (seenUpdatedAt !== r.updatedAt) throw userError_('มีการแก้ไขคำขอนี้ระหว่างที่ท่านเปิดอยู่ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง');
   const changes = Object.keys(next).filter((k) => r[k] !== next[k])
     .map((k) => LABEL[k] + ': ' + (r[k] || '-') + ' → ' + (next[k] || '-')).join('\n');
   if (!changes) return '';
@@ -169,20 +163,20 @@ function applyChanges_(r, next, seenUpdatedAt, who) {
 
 function text_(value, label, max, required) {
   const s = String(value === undefined || value === null ? '' : value).replace(/\s+/g, ' ').trim();
-  if (required && !s) throw new Error('กรุณากรอก' + label);
-  if (s.length > max) throw new Error(label + 'ยาวเกิน ' + max + ' ตัวอักษร');
+  if (required && !s) throw userError_('กรุณากรอก' + label);
+  if (s.length > max) throw userError_(label + 'ยาวเกิน ' + max + ' ตัวอักษร');
   return s;
 }
 
 function oneOf_(value, list, label) {
-  if (list.indexOf(value) < 0) throw new Error('กรุณาเลือก' + label);
+  if (list.indexOf(value) < 0) throw userError_('กรุณาเลือก' + label);
   return value;
 }
 
 function checkEmail_(value) {
   const email = String(value || '').trim().toLowerCase();
   if (!/^[a-z0-9._%+-]+$/.test(email.split('@')[0]) || email.split('@').slice(1).join('@') !== DOMAIN) {
-    throw new Error('กรุณาใช้อีเมลโรงเรียนที่ลงท้ายด้วย @' + DOMAIN);
+    throw userError_('กรุณาใช้อีเมลโรงเรียนที่ลงท้ายด้วย @' + DOMAIN);
   }
   return email;
 }
@@ -195,15 +189,15 @@ function validateTrip_(input) {
   const date = (k) => {
     const s = String(input[k] || '');
     const d = new Date(s + 'T00:00:00Z');
-    if (!/^\d{4}-\d\d-\d\d$/.test(s) || isNaN(d) || d.toISOString().slice(0, 10) !== s) throw new Error('กรุณาระบุ' + LABEL[k]);
+    if (!/^\d{4}-\d\d-\d\d$/.test(s) || isNaN(d) || d.toISOString().slice(0, 10) !== s) throw userError_('กรุณาระบุ' + LABEL[k]);
     return s;
   };
   const time = (k) => {
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input[k])) throw new Error('กรุณาระบุ' + LABEL[k]);
-    return input[k];
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input[k])) throw userError_('กรุณาระบุ' + LABEL[k]);
+    return String(input[k]);
   };
   const count = (k) => {
-    if (!/^\d{1,3}$/.test(String(input[k]))) throw new Error(LABEL[k] + 'ต้องเป็นตัวเลข 0-999');
+    if (!/^\d{1,3}$/.test(String(input[k]))) throw userError_(LABEL[k] + 'ต้องเป็นตัวเลข 0-999');
     return String(Number(input[k]));
   };
   const t = {
@@ -219,6 +213,6 @@ function validateTrip_(input) {
     controller: text_(input.controller, LABEL.controller, 100, true),
     vehicleType: oneOf_(input.vehicleType, VEHICLE_TYPES, LABEL.vehicleType),
   };
-  if (t.endDate + t.endTime <= t.startDate + t.startTime) throw new Error('เวลากลับต้องอยู่หลังเวลาออก');
+  if (t.endDate + t.endTime <= t.startDate + t.startTime) throw userError_('เวลากลับต้องอยู่หลังเวลาออก');
   return t;
 }

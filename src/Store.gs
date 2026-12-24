@@ -1,5 +1,4 @@
 // ฐานข้อมูลใน Google Sheets
-// ฟังก์ชันที่ลงท้ายด้วย _ เรียกจากหน้าเว็บไม่ได้ (กติกาของ Apps Script) ฟังก์ชันช่วยทุกตัวจึงต้องลงท้ายด้วย _
 
 const DOMAIN = 'bp-school.ac.th';
 const TZ = 'Asia/Bangkok';
@@ -54,11 +53,8 @@ const SHEETS = {
   drivers: ['คนขับ', ['ชื่อ-สกุล']],
 };
 
-/** รันครั้งเดียวจากหน้าแก้ไข Apps Script: สร้างชีตฐานข้อมูลและรหัสลับสำหรับลิงก์แก้ไข รันซ้ำได้ ข้อมูลเดิมไม่หาย */
+/** รันครั้งเดียวจากหน้าแก้ไข Apps Script: สร้างแท็บฐานข้อมูลและรหัสลับ รันซ้ำได้ ข้อมูลเดิมไม่หาย */
 function setup() {
-  const me = Session.getActiveUser().getEmail();
-  // setup เรียกจากหน้าเว็บได้เหมือนฟังก์ชันอื่น จึงต้องกันไว้ให้เจ้าของสคริปต์เท่านั้น
-  if (!me || me !== Session.getEffectiveUser().getEmail()) throw new Error('เฉพาะเจ้าของระบบเท่านั้น');
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('SECRET')) props.setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
   let book;
@@ -75,19 +71,19 @@ function setup() {
     sheet.getRange(1, 1, 1, headers.length).setNumberFormat('@').setValues([headers]).setFontWeight('bold');
     sheet.setFrozenRows(1);
   });
-  if (!readRows_('staff').length) appendRow_('staff', [me.toLowerCase(), 'ผู้ดูแลระบบ']);
+  if (!readRows_('staff').length) appendRow_('staff', [Session.getEffectiveUser().getEmail().toLowerCase(), 'ผู้ดูแลระบบ']);
   console.log('ฐานข้อมูล: ' + book.getUrl());
 }
 
 function sheet_(key) {
   const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-  if (!id) throw new Error('ยังไม่ได้ตั้งค่าระบบ ให้เจ้าของระบบรันฟังก์ชัน setup ก่อน');
+  if (!id) throw userError_('ยังไม่ได้ตั้งค่าระบบ ให้เจ้าของระบบรันฟังก์ชัน setup ก่อน');
   const [name, headers] = SHEETS[key];
   const sheet = SpreadsheetApp.openById(id).getSheetByName(name);
-  if (!sheet) throw new Error('ไม่พบชีต "' + name + '"');
+  if (!sheet) throw userError_('ไม่พบชีต "' + name + '"');
   const actual = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
   // ถ้ามีคนสลับหรือลบคอลัมน์ ให้หยุดทันที ดีกว่าเขียนข้อมูลผิดช่อง
-  if (actual.join('|') !== headers.join('|')) throw new Error('หัวคอลัมน์ในชีต "' + name + '" ถูกเปลี่ยน กรุณาแก้กลับ');
+  if (actual.join('|') !== headers.join('|')) throw userError_('หัวคอลัมน์ในชีต "' + name + '" ถูกเปลี่ยน กรุณาแก้กลับ');
   return sheet;
 }
 
@@ -121,7 +117,7 @@ function allRequests_() {
 
 function findRequest_(no) {
   const r = allRequests_().find((x) => x.no === no);
-  if (!r) throw new Error('ไม่พบคำขอเลขที่ ' + no);
+  if (!r) throw userError_('ไม่พบคำขอเลขที่ ' + no);
   return r;
 }
 
@@ -136,7 +132,7 @@ function logHistory_(no, who, action, detail) {
 
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) throw new Error('มีผู้ใช้งานพร้อมกันหลายคน กรุณาลองอีกครั้ง');
+  if (!lock.tryLock(20000)) throw userError_('มีผู้ใช้งานพร้อมกันหลายคน กรุณาลองอีกครั้ง');
   try {
     const result = fn();
     SpreadsheetApp.flush();
