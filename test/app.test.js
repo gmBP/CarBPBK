@@ -109,6 +109,7 @@ test('คำสั่งเจ้าหน้าที่ใช้ไม่ไ�
   for (const t of bad) {
     assert.throws(() => app.run('staffLoad', t), { signIn: true }, String(t));
     assert.throws(() => app.run('staffSave', t, '001/2570', booking()), { signIn: true }, String(t));
+    assert.throws(() => app.run('staffBook', t, booking()), { signIn: true }, String(t));
   }
   assert.equal(app.run('staffLoad', token).requests.length, 1);
   app.now += 12 * 3600000;
@@ -258,6 +259,29 @@ test('จัดรถ: ต้องมีความเห็น รถ แล�
   assert.throws(() => app.save(token, '003/2570', { status: 'ไม่อนุมัติ' }), /เหตุผล/);
 });
 
+test('เจ้าหน้าที่จองรถ: เลือกรถได้ บันทึกว่าใครจอง และยังต้องอนุมัติตามขั้น', () => {
+  const app = createApp();
+  const token = app.signIn();
+  app.mail.length = 0;
+  const input = booking({ vehicle: ASSIGNED.vehicle, driver: ASSIGNED.driver, status: 'อนุมัติแล้ว รอเดินทาง', no: '999/2570' });
+  assert.deepEqual(app.run('staffBook', token, input), { no: '001/2570', mailed: true });
+  assert.deepEqual(app.mail.map((m) => m.to), [ME, OWNER]);
+  const r = app.run('staffLoad', token).requests[0];
+  assert.equal(r.status, 'รอหัวหน้างานยานพาหนะ');
+  assert.equal(r.vehicle, ASSIGNED.vehicle);
+  assert.equal(r.bookedBy, OWNER);
+  assert.equal(app.sheet('ประวัติ').rows.at(-1)[2], OWNER);
+  assert.equal(mine(app)[0].no, '001/2570');
+  assert.equal('bookedBy' in mine(app)[0], false);
+  assert.throws(() => app.run('staffBook', token, input), /ซ้อนเวลากับคำขอเลขที่ 001/);
+  assert.equal(app.run('staffBook', token, { ...input, allowOverlap: 'yes' }).no, '002/2570');
+  assert.throws(() => app.run('staffBook', token, booking({ startDate: '2026-12-23' })), /ผ่านมาแล้ว/);
+  assert.throws(() => app.run('staffBook', token, booking({ email: 'a@gmail.com' })), /อีเมลโรงเรียน/);
+  app.save(token, '001/2570', { status: 'รอรองผู้อำนวยการ', opinion: 'ทั้งรับและส่ง' });
+  app.run('submitRequest', booking());
+  assert.equal(app.run('staffLoad', token).requests[0].bookedBy, '');
+});
+
 test('เอกสาร บท.04: เปิดด้วยลิงก์ในอีเมลเท่านั้น และผู้ลงนามไม่เปลี่ยนตามผู้บริหารคนใหม่', () => {
   const app = createApp();
   app.run('submitRequest', booking({ signature: SIGN }));
@@ -330,6 +354,8 @@ test('สิทธิ์ดูอย่างเดียว: ดูได้ �
   assert.equal(db.tables, null);
   assert.equal(db.requests[0].jobKey, '');
   assert.throws(() => app.save(boss, '001/2570', { staffNote: 'x' }), /ดูได้อย่างเดียว/);
+  assert.equal(db.canBook, false);
+  assert.throws(() => app.run('staffBook', boss, booking()), /ดูได้อย่างเดียว/);
   assert.throws(() => app.run('staffSaveTable', boss, 'staff', [], []), /ดูได้อย่างเดียว/);
   app.mail.length = 0;
   app.run('submitRequest', booking());

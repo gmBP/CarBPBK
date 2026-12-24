@@ -147,6 +147,14 @@ function vehicleState(name, bookings, range) {
   return { kind: 'free', label: 'ว่าง', note: range ? 'ว่างตลอดช่วงที่เลือก' : next ? 'ว่างถึง ' + shortTime(from(next)) : 'ยังไม่มีคิวถัดไป' };
 }
 
+/** ช่วงเวลาที่กรอกในฟอร์ม ถ้ายังกรอกไม่ครบคืน null */
+function formRange(form) {
+  const f = form.elements;
+  const r = { from: f.startDate.value + ' ' + f.startTime.value, to: f.endDate.value + ' ' + f.endTime.value };
+  return r.from.length === 16 && r.to.length === 16 && r.from < r.to ? r : null;
+}
+const rangeText = (range) => (range ? 'ช่วง ' + shortTime(range.from) + ' ถึง ' + shortTime(range.to) : 'สถานะตอนนี้');
+
 function vehicleCards(fleet, bookings, range) {
   if (!fleet.length) return '<p class="mut">ยังไม่มีรายการรถ เจ้าหน้าที่เพิ่มได้ในเมนู "ข้อมูลหลัก"</p>';
   return '<div class="fleet">' + fleet.map((v) => {

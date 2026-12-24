@@ -15,7 +15,8 @@ function signedOut() {
   $('#who').textContent = '';
   for (const s of [...SECTIONS, 'verify', 'signout']) $('#' + s).hidden = true;
   $('nav').hidden = $('#hero').hidden = true;
-  for (const s of ['calendar', 'report', 'editors', 'papers', 'timeline', 'waiting', 'going', 'fleet', 'lanes', 'kpis']) $('#' + s).innerHTML = ''; // ไม่ทิ้งข้อมูลไว้บนหน้า
+  for (const s of ['calendar', 'report', 'editors', 'papers', 'timeline', 'waiting', 'going', 'fleet', 'lanes', 'kpis', 'bookFleet']) $('#' + s).innerHTML = ''; // ไม่ทิ้งข้อมูลไว้บนหน้า
+  $('#booking').reset();
   $('#ask').hidden = false;
 }
 
@@ -24,14 +25,14 @@ async function staffCall(action, ...args) {
   try { return await call(action, session.token, ...args); } catch (e) { if (e.signIn) signedOut(); throw e; }
 }
 
-$('#fields').innerHTML = tripFields();
+$('#fields').innerHTML = $('#bookFields').innerHTML = tripFields();
 
 // ---------- หน้าต่าง ๆ ----------
 
 let page = 'home';
 let day = today();
 let month = today().slice(0, 7);
-const SECTIONS = ['home', 'queue', 'detail', 'cal', 'reports', 'tables'];
+const SECTIONS = ['home', 'book', 'queue', 'detail', 'cal', 'reports', 'tables'];
 
 function view(name) {
   page = name;
@@ -47,6 +48,7 @@ async function load() {
   $('#filter').innerHTML = '<option value="">ทุกสถานะ</option>' + options(db.statuses);
   $('#filter').value = status;
   $('nav [data-tab=tables]').hidden = !db.canEdit;
+  $('nav [data-tab=book]').hidden = !db.canBook;
   overview();
   list();
   calendar();
@@ -143,7 +145,7 @@ function open(no) {
   const [title, buttons] = NEXT[current.status] || [current.status, []];
   $('#title').textContent = 'คำขอเลขที่ ' + current.no;
   $('#stepTitle').textContent = title;
-  $('#timeline').innerHTML = `<p>${esc(current.name)} · ${esc(current.department)} · ${esc(current.phone)}<br>ขอ${esc(current.vehicleType)}ไป ${esc(current.destination)}<br>${esc(when(current))}<br>ครู ${esc(current.teachers)} นักเรียน ${esc(current.students)} · ${esc(current.trip)} · ${esc(current.needDriver)}พนักงานขับรถ</p>`;
+  $('#timeline').innerHTML = `<p>${esc(current.name)} · ${esc(current.department)} · ${esc(current.phone)}<br>ขอ${esc(current.vehicleType)}ไป ${esc(current.destination)}<br>${esc(when(current))}${current.bookedBy ? '<br>จองโดยเจ้าหน้าที่ ' + esc(current.bookedBy) : ''}<br>ครู ${esc(current.teachers)} นักเรียน ${esc(current.students)} · ${esc(current.trip)} · ${esc(current.needDriver)}พนักงานขับรถ</p>`;
   $('[data-for=trip]').hidden = !APPROVED.includes(current.status);
   $('#actions').innerHTML = db.canEdit ? buttons.map(([label, status, kind]) => `<button type="button" class="${kind}" data-status="${esc(status)}">${esc(label)}</button>`).join('') : '';
   $('#papers').innerHTML = `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('doc.html', current.no, current.docKey))}">เอกสาร บท.04</a>`
@@ -162,12 +164,60 @@ function open(no) {
 function changed() {
   const f = readForm($('#form'));
   $('#otherBox').hidden = f.opinionChoice !== OTHER;
-  const clash = db.canEdit && db.requests.filter((x) => x.no !== current.no && !STOPPED.includes(x.status) && x.status !== DONE
+  warnOverlap($('#overlap'), db.canEdit ? f : {}, current.no);
+}
+
+function warnOverlap(box, f, no) {
+  const clash = db.requests.filter((x) => x.no !== no && !STOPPED.includes(x.status) && x.status !== DONE
     && ((f.vehicle && x.vehicle === f.vehicle) || (f.driver && x.driver === f.driver))
     && x.startDate + x.startTime < f.endDate + f.endTime && f.startDate + f.startTime < x.endDate + x.endTime);
-  $('#overlap').hidden = !clash || !clash.length;
-  if (clash) $('#overlap p').textContent = 'ซ้อนเวลากับ ' + clash.map((x) => x.no + ' (' + x.vehicle + ' · ' + x.driver + ' · ' + hours(x) + ')').join(', ');
+  box.hidden = !clash.length;
+  box.querySelector('p').textContent = 'ซ้อนเวลากับ ' + clash.map((x) => x.no + ' (' + [x.vehicle, x.driver, hours(x)].filter(Boolean).join(' · ') + ')').join(', ');
 }
+
+// ---------- เจ้าหน้าที่จองรถเอง ----------
+
+/** เปิดหน้าจอง ข้อมูลที่กรอกค้างไว้ยังอยู่ ช่องผู้ขอที่ว่างจะใส่ชื่อเจ้าหน้าที่ที่เข้าใช้อยู่ */
+function openBooking() {
+  const f = $('#booking').elements;
+  const { vehicle, driver } = readForm($('#booking'));
+  f.vehicle.innerHTML = choices(db.fleet.map((v) => v.name));
+  f.driver.innerHTML = choices(db.drivers);
+  f.vehicle.value = vehicle || '';
+  f.driver.value = driver || '';
+  if (!f.name.value && !f.email.value) {
+    const me = db.tables.staff.find((x) => x[0].toLowerCase() === session.email);
+    f.email.value = session.email;
+    f.name.value = me ? me[1] : '';
+  }
+  bookingChanged();
+}
+
+function bookingChanged() {
+  const range = formRange($('#booking'));
+  warnOverlap($('#bookOverlap'), range ? readForm($('#booking')) : {}, '');
+  $('#bookWhen').textContent = rangeText(range);
+  $('#bookFleet').innerHTML = vehicleCards(db.fleet, bookings(), range);
+}
+
+$('#booking').oninput = bookingChanged;
+$('#booking').onchange = (e) => {
+  const f = $('#booking').elements;
+  if (e.target === f.startDate && (!f.endDate.value || f.endDate.value < f.startDate.value)) f.endDate.value = f.startDate.value;
+  bookingChanged();
+};
+$('#booking').onsubmit = (e) => {
+  e.preventDefault();
+  busy(e.submitter, async () => {
+    if (!formRange(e.target)) throw new Error('เวลากลับต้องอยู่หลังเวลาออก');
+    const f = readForm(e.target);
+    const res = await staffCall('staffBook', f);
+    e.target.reset();
+    await load();
+    open(res.no);
+    message('จองรถแล้ว เลขที่ ' + res.no + (res.mailed ? ' และแจ้ง ' + f.email.trim() + ' ทางอีเมลแล้ว' : MAIL_FAILED), !res.mailed);
+  });
+};
 
 async function save(status) {
   const f = readForm($('#form'));
@@ -194,7 +244,7 @@ for (const id of ['#list', '#calendar', '#waiting', '#going', '#lanes']) $(id).o
 $('#search').oninput = list;
 $('#filter').onchange = list;
 $('#back').onclick = () => { message(''); view('queue'); };
-$('nav').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { message(''); view(b.dataset.tab); scrollTo(0, 0); } };
+$('nav').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { message(''); if (b.dataset.tab === 'book') openBooking(); view(b.dataset.tab); scrollTo(0, 0); } };
 $('#day').onclick = (e) => { if (e.target.dataset.day) { day = moveDay(day, Number(e.target.dataset.day)); showDay(); } };
 $('#dayDate').onchange = (e) => { if (e.target.value) { day = e.target.value; showDay(); } };
 // ดึงข้อมูลใหม่เฉพาะหน้าที่ไม่มีข้อมูลค้างกรอก
