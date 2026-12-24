@@ -159,10 +159,10 @@ const tripFields = () => `
   <label>วัตถุประสงค์การเดินทาง<textarea name="purpose" maxlength="500" rows="2" required></textarea></label>
   <label>สถานที่ปลายทาง<input name="destination" maxlength="200" required></label>
   <div class="grid when">
-    <label>วันที่ออก<input name="startDate" type="date" required></label>
-    <label>เวลาออก<input name="startTime" type="time" required></label>
-    <label>วันที่กลับถึง<input name="endDate" type="date" required></label>
-    <label>เวลากลับถึง<input name="endTime" type="time" required></label>
+    <div class="leg" role="group" aria-label="ออกเดินทาง"><b>ออกเดินทาง</b>
+      <label>วันที่<input name="startDate" type="date" required></label><label>เวลา<input name="startTime" type="time" required></label></div>
+    <div class="leg" role="group" aria-label="กลับถึงโรงเรียน"><b>กลับถึงโรงเรียน</b>
+      <label>วันที่<input name="endDate" type="date" required></label><label>เวลา<input name="endTime" type="time" required></label></div>
   </div>
   <div class="grid two">
     <label>ประเภทรถ<select name="vehicleType">${options(VEHICLE_TYPES)}</select></label>
