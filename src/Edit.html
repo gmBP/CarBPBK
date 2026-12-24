@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="th">
+<head><base target="_top"><?!= include_('Shared') ?></head>
+<body>
+<header><?!= include_('Logo') ?><b>ระบบขอใช้รถโรงเรียน</b></header>
+<main>
+  <div id="msg" role="status" hidden></div>
+  <p id="loading" class="mut">กำลังโหลด…</p>
+  <div id="content" hidden>
+    <h1 id="title"></h1>
+    <p id="info" class="mut"></p>
+    <form id="form"><div id="fields"></div><button class="primary">บันทึกการแก้ไข</button></form>
+    <div class="row">
+      <button id="cancel" class="danger">ยกเลิกคำขอนี้</button>
+      <button id="confirm" class="danger" hidden>ยืนยันยกเลิก</button>
+      <button id="keep" hidden>ไม่ยกเลิก</button>
+    </div>
+  </div>
+</main>
+<script>
+const DATA = <?!= data ?>;
+let updatedAt;
+
+$('#fields').innerHTML = tripFields(DATA);
+
+function asking(on) { $('#cancel').hidden = on; $('#confirm').hidden = $('#keep').hidden = !on; }
+
+async function open() {
+  const { request: r, can } = await call('openEditLink', DATA.token);
+  updatedAt = r.updatedAt;
+  $('#title').textContent = 'คำขอเลขที่ ' + r.no;
+  $('#info').textContent = r.name + ' · สถานะ: ' + r.status + ' · ' + r.destination + ' · ' + when(r)
+    + (can.edit ? '' : ' · แก้ไขข้อมูลไม่ได้แล้ว หากต้องการแก้ไขกรุณาติดต่อเจ้าหน้าที่');
+  fillForm($('#form'), r);
+  $('#form').hidden = !can.edit;
+  asking(false);
+  if (!can.cancel) $('#cancel').hidden = true;
+  $('#content').hidden = false;
+}
+
+$('#form').onsubmit = (e) => {
+  e.preventDefault();
+  busy(e.submitter, async () => {
+    const res = await call('saveFromLink', DATA.token, { ...readForm(e.target), updatedAt });
+    await open();
+    message(res.unchanged ? 'ไม่มีข้อมูลที่เปลี่ยน' : 'บันทึกการแก้ไขแล้ว' + (res.mailed ? '' : MAIL_FAILED), !res.mailed);
+  });
+};
+$('#cancel').onclick = () => asking(true);
+$('#keep').onclick = () => asking(false);
+$('#confirm').onclick = (e) => busy(e.target, async () => {
+  const res = await call('cancelFromLink', DATA.token);
+  await open();
+  message('ยกเลิกคำขอแล้ว' + (res.mailed ? '' : MAIL_FAILED), !res.mailed);
+});
+
+open().catch((e) => message(e.message, true)).finally(() => { $('#loading').hidden = true; });
+</script>
+</body>
+</html>

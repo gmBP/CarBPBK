@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="th">
+<head><base target="_top"><?!= include_('Shared') ?></head>
+<body>
+<header><?!= include_('Logo') ?><b>ระบบขอใช้รถโรงเรียน</b><span id="who"></span><button id="switch" hidden>เปลี่ยนผู้ใช้</button></header>
+<main>
+  <div id="msg" role="status" hidden></div>
+
+  <form id="enter" hidden>
+    <?!= include_('Logo') ?>
+    <h1>เข้าใช้งาน</h1>
+    <p>กรอกอีเมลโรงเรียนและชื่อครั้งเดียว ครั้งต่อไประบบจะจำไว้ในเครื่องนี้</p>
+    <label>อีเมลโรงเรียน<input name="email" type="email" autocomplete="email" required></label>
+    <label>ชื่อ-สกุล<input name="name" autocomplete="name" maxlength="100" required></label>
+    <button class="primary">เข้าใช้งาน</button>
+    <p class="mut">ถ้าใช้เครื่องร่วมกับผู้อื่น ให้กด "เปลี่ยนผู้ใช้" เมื่อใช้เสร็จ</p>
+  </form>
+
+  <div id="app" hidden>
+    <nav><button data-tab="mine">คำขอของฉัน</button><button data-tab="new">ขอใช้รถ</button></nav>
+    <section id="mine"><h1>คำขอของฉัน</h1><div id="list"></div></section>
+    <section id="new" hidden>
+      <h1>ขอใช้รถโรงเรียน</h1>
+      <form id="request">
+        <div id="fields"></div>
+        <label class="check"><input id="policy" type="checkbox" required><span>ข้าพเจ้าได้รับอนุญาตไปราชการจากผู้อำนวยการโรงเรียน และจะปฏิบัติตามระเบียบโรงเรียนว่าด้วยการควบคุมดูแลการใช้รถโรงเรียน</span></label>
+        <button class="primary">ส่งคำขอ</button>
+      </form>
+    </section>
+  </div>
+</main>
+<script>
+const DATA = <?!= data ?>;
+const KEY = 'carbooking-user';
+let user = null; // { email, name, position, department, phone }
+
+// บางเบราว์เซอร์ปิด localStorage ในหน้าฝัง ระบบยังต้องใช้ได้ แค่จำไม่ได้
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+const remember = () => { try { localStorage.setItem(KEY, JSON.stringify(user)); } catch (e) { /* ใช้ต่อได้โดยไม่จำ */ } };
+const forget = () => { try { localStorage.removeItem(KEY); } catch (e) { /* ไม่มีอะไรให้ลบ */ } };
+
+function tab(name) {
+  for (const s of ['mine', 'new']) $('#' + s).hidden = s !== name;
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+}
+
+function render() {
+  $('#enter').hidden = !!user;
+  $('#app').hidden = !user;
+  $('#switch').hidden = !user;
+  $('#who').textContent = user ? user.name + ' · ' + user.email : '';
+  if (!user) return;
+  fillForm($('#request'), { controller: user.name, ...user });
+  tab('mine');
+  refresh();
+}
+
+async function refresh() {
+  const email = user.email;
+  $('#list').innerHTML = '<p class="mut">กำลังโหลด…</p>';
+  try {
+    const rows = await call('getMyRequests', email);
+    if (!user || user.email !== email) return; // เปลี่ยนผู้ใช้ระหว่างโหลด
+    $('#list').innerHTML = rows.map((r) => `<div class="card">
+      <span class="pill">${esc(r.status)}</span> <span class="mut">เลขที่ ${esc(r.no)}</span>
+      <div><b>${esc(r.destination)}</b></div>
+      <div class="mut">${esc(when(r))}<br>${esc(r.vehicle || 'ขอ' + r.vehicleType)}${r.driver ? ' · ' + esc(r.driver) : ''}</div>
+      ${r.staffNote ? '<div>หมายเหตุ: ' + esc(r.staffNote) + '</div>' : ''}
+      ${r.linkable ? '<div class="row"><button data-link="' + esc(r.no) + '">ส่งลิงก์แก้ไข/ยกเลิกเข้าอีเมล</button></div>' : ''}
+    </div>`).join('') || '<p>ยังไม่มีคำขอ กด "ขอใช้รถ" เพื่อเริ่ม</p>';
+  } catch (e) {
+    $('#list').innerHTML = '';
+    message(e.message, true);
+  }
+}
+
+$('#fields').innerHTML = tripFields(DATA);
+$('nav').onclick = (e) => { if (e.target.dataset.tab) { message(''); tab(e.target.dataset.tab); } };
+$('#switch').onclick = () => { forget(); user = null; $('#enter').reset(); $('#request').reset(); $('#list').innerHTML = ''; message(''); render(); };
+
+$('#enter').onsubmit = (e) => {
+  e.preventDefault();
+  const f = readForm(e.target);
+  const email = f.email.trim().toLowerCase();
+  if (!email.endsWith('@' + DATA.domain)) return message('กรุณาใช้อีเมลโรงเรียนที่ลงท้ายด้วย @' + DATA.domain, true);
+  if (!f.name.trim()) return message('กรุณากรอกชื่อ-สกุล', true);
+  user = { email, name: f.name.trim() };
+  remember();
+  message('');
+  render();
+};
+
+$('#request').onsubmit = (e) => {
+  e.preventDefault();
+  busy(e.submitter, async () => {
+    const f = readForm(e.target);
+    const res = await call('submitRequest', { ...f, email: user.email, name: user.name, policy: $('#policy').checked });
+    user = { ...user, position: f.position, department: f.department, phone: f.phone };
+    remember();
+    e.target.reset();
+    render();
+    message('ส่งคำขอแล้ว เลขที่ ' + res.no + (res.mailed ? '\nส่งลิงก์แก้ไขไปที่ ' + user.email + ' แล้ว' : MAIL_FAILED), !res.mailed);
+  });
+};
+
+$('#list').onclick = (e) => {
+  const no = e.target.dataset.link;
+  if (no) busy(e.target, async () => {
+    await call('sendEditLink', no, user.email);
+    message('ส่งลิงก์ของเลขที่ ' + no + ' ไปที่ ' + user.email + ' แล้ว');
+  });
+};
+
+user = load();
+render();
+</script>
+</body>
+</html>
