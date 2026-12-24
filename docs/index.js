@@ -52,18 +52,11 @@ async function getBookings(...months) {
   return { fleet: list[0].fleet, bookings };
 }
 
-/** ช่วงเวลาที่กรอกในฟอร์ม ถ้ายังกรอกไม่ครบคืน null */
-function formRange() {
-  const f = $('#request').elements;
-  const r = { from: f.startDate.value + ' ' + f.startTime.value, to: f.endDate.value + ' ' + f.endTime.value };
-  return r.from.length === 16 && r.to.length === 16 && r.from < r.to ? r : null;
-}
-
 let drawing = 0;
 async function board() {
   const turn = ++drawing;
-  const range = formRange();
-  $('#when').textContent = range ? 'ช่วง ' + shortTime(range.from) + ' ถึง ' + shortTime(range.to) : 'สถานะตอนนี้';
+  const range = formRange($('#request'));
+  $('#when').textContent = rangeText(range);
   $('#dayDate').value = day;
   $('#dayName').textContent = thaiDate(day);
   if (!updated) $('#fleet').innerHTML = $('#lanes').innerHTML = '<p class="mut">กำลังโหลด…</p>';
@@ -205,7 +198,7 @@ $('#request').onsubmit = (e) => {
   e.preventDefault();
   const f = readForm(e.target);
   if (current === 1) {
-    if (!formRange()) return message('เวลากลับต้องอยู่หลังเวลาออก', true);
+    if (!formRange($('#request'))) return message('เวลากลับต้องอยู่หลังเวลาออก', true);
     if (!user) {
       if (!setUser(f)) return;
       $('#switch').hidden = false;

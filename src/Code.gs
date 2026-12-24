@@ -12,7 +12,7 @@ function actions_() {
     getDocument: getDocument_, getJob: getJob_, reportJob: reportJob_,
     // เจ้าหน้าที่
     staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
-    staffLoad: staffLoad_, staffSave: staffSave_, staffFile: staffFile_, staffSaveTable: staffSaveTable_,
+    staffLoad: staffLoad_, staffBook: staffBook_, staffSave: staffSave_, staffFile: staffFile_, staffSaveTable: staffSaveTable_,
   };
 }
 
@@ -41,7 +41,7 @@ const DAILY_LIMIT = 10;
 
 function submitRequest_(input) {
   const r = Object.assign(validateIdentity_(input), validateTrip_(input));
-  if (r.startDate < now_().slice(0, 10)) throw userError_('วันที่ออกต้องไม่ใช่วันที่ผ่านมาแล้ว');
+  checkNotPast_(r);
   if (input.policy !== true) throw userError_('กรุณายอมรับระเบียบการใช้รถโรงเรียน');
   const signature = checkSignature_(input.signature);
   const files = storeFiles_(input.files);
@@ -51,13 +51,9 @@ function submitRequest_(input) {
       if (allRequests_().filter((x) => x.email === r.email && x.createdAt.slice(0, 10) === today).length >= DAILY_LIMIT) {
         throw userError_('อีเมลนี้ส่งคำขอครบ ' + DAILY_LIMIT + ' รายการของวันนี้แล้ว กรุณาติดต่อเจ้าหน้าที่');
       }
-      r.no = nextNumber_();
-      r.createdAt = r.updatedAt = now_();
-      r.status = STATUS.HEAD;
       r.files = files.length ? JSON.stringify(files.map((f) => ({ id: f.file.getId(), name: f.name }))) : '';
-      saveRequest_(r);
+      createRequest_(r, r.email, 'ส่งคำขอ', 'ยอมรับระเบียบการใช้รถแล้ว');
       if (signature) appendRow_('signatures', [r.no, signature]);
-      logHistory_(r.no, r.email, 'ส่งคำขอ', 'ยอมรับระเบียบการใช้รถแล้ว');
     });
   } catch (e) {
     files.forEach((f) => f.file.setTrashed(true));
@@ -66,6 +62,15 @@ function submitRequest_(input) {
   const mailed = mailRequester_(r, 'ได้รับคำขอใช้รถ', 'ได้รับคำขอใช้รถของท่านแล้ว');
   mailStaff_(r, 'คำขอใช้รถใหม่', 'มีคำขอใหม่จาก ' + r.name);
   return { no: r.no, mailed: mailed };
+}
+
+/** ออกเลขที่ บันทึกคำขอใหม่ และเก็บประวัติว่าใครสร้าง ต้องเรียกภายใน withLock_ */
+function createRequest_(r, who, action, detail) {
+  r.no = nextNumber_();
+  r.createdAt = r.updatedAt = now_();
+  r.status = STATUS.HEAD;
+  saveRequest_(r);
+  logHistory_(r.no, who, action, detail);
 }
 
 /** อีเมลที่พิมพ์ไม่ใช่การยืนยันตัวตน จึงส่งกลับเฉพาะข้อมูลที่จำเป็น ไม่มีเบอร์โทร */
@@ -196,10 +201,14 @@ function requireStaff_(token, toEdit) {
 
 function staffLoad_(token) {
   const canEdit = editors_().indexOf(requireStaff_(token)) >= 0;
+  const bookedBy = {};
+  readRows_('history').filter((h) => h[3] === STAFF_BOOKED).forEach((h) => { bookedBy[h[1]] = h[2]; });
   return {
     canEdit: canEdit,
+    canBook: canEdit, // หน้าเว็บซ่อนเมนูจองรถถ้าไม่มีค่านี้ คือยังไม่ได้ deploy โค้ดที่มี staffBook
     requests: allRequests_().reverse().map((r) => Object.assign({}, r, {
       files: files_(r).map((f) => f.name),
+      bookedBy: bookedBy[r.no] || '',
       docKey: docKey_(r),
       // คนที่ดูได้อย่างเดียวต้องไม่ได้ลิงก์คนขับ เพราะลิงก์นั้นเปลี่ยนสถานะได้
       jobKey: canEdit && r.driver && STEPS_DONE[r.status] >= 4 ? jobKey_(r) : '',
@@ -210,6 +219,25 @@ function staffLoad_(token) {
     drivers: readRows_('drivers').filter((x) => x[0] && x[1] !== INACTIVE).map((x) => x[0]),
     tables: canEdit ? tables_() : null,
   };
+}
+
+const STAFF_BOOKED = 'เจ้าหน้าที่จองรถ';
+
+/** เจ้าหน้าที่จองให้ตัวเองหรือจองแทนผู้อื่น เลือกรถและคนขับไว้ก่อนได้ แต่ยังต้องผ่านการอนุมัติทุกขั้น */
+function staffBook_(token, input) {
+  const who = requireStaff_(token, true);
+  const r = Object.assign(validateIdentity_(input), validateTrip_(input), {
+    vehicle: text_(input.vehicle, LABEL.vehicle, 100),
+    driver: text_(input.driver, LABEL.driver, 100),
+  });
+  checkNotPast_(r);
+  withLock_(() => {
+    checkOverlap_('', Object.assign({ status: STATUS.HEAD }, r), input.allowOverlap);
+    createRequest_(r, who, STAFF_BOOKED, 'จองให้ ' + r.name + ' (' + r.email + ')');
+  });
+  const mailed = mailRequester_(r, 'เจ้าหน้าที่จองรถให้ท่าน', 'เจ้าหน้าที่จองรถให้ท่านแล้ว อยู่ระหว่างรออนุมัติ');
+  mailStaff_(r, 'คำขอใช้รถใหม่', 'มีคำขอใหม่ของ ' + r.name + ' จองโดยเจ้าหน้าที่ ' + who);
+  return { no: r.no, mailed: mailed };
 }
 
 function staffSave_(token, no, input) {
@@ -238,8 +266,7 @@ function staffSave_(token, no, input) {
     statusChanged = r.status !== next.status;
     const reassigned = ['vehicle', 'driver', 'startDate', 'startTime', 'endDate', 'endTime'].some((k) => r[k] !== next[k])
       || (!STEPS_DONE[r.status] && STEPS_DONE[next.status]);
-    const clash = reassigned && input.allowOverlap !== 'yes' ? overlap_(r.no, next) : null;
-    if (clash) throw userError_('รถหรือคนขับซ้อนเวลากับคำขอเลขที่ ' + clash.no + ' ถ้าต้องการใช้ซ้อนกัน ให้ติ๊กยืนยันก่อนบันทึก');
+    if (reassigned) checkOverlap_(r.no, next, input.allowOverlap);
     r.signers = signers_(r, next.status);
     changes = applyChanges_(r, next, input.updatedAt, who);
   });
@@ -258,7 +285,14 @@ function overlap_(no, next) {
     && x.startDate + x.startTime < next.endDate + next.endTime && next.startDate + next.startTime < x.endDate + x.endTime);
 }
 
+function checkOverlap_(no, next, allow) {
+  const clash = allow === 'yes' ? null : overlap_(no, next);
+  if (clash) throw userError_('รถหรือคนขับซ้อนเวลากับคำขอเลขที่ ' + clash.no + ' ถ้าต้องการใช้ซ้อนกัน ให้ติ๊กยืนยันก่อนบันทึก');
+}
+
 // ---------- ใช้ร่วมกัน ----------
+
+function checkNotPast_(r) { if (r.startDate < now_().slice(0, 10)) throw userError_('วันที่ออกต้องไม่ใช่วันที่ผ่านมาแล้ว'); }
 
 /** แก้ r ให้เป็นค่าใหม่ บันทึกพร้อมประวัติ คืนรายการที่เปลี่ยน ('' ถ้าไม่มี) ต้องเรียกภายใน withLock_ */
 function applyChanges_(r, next, seenUpdatedAt, who) {

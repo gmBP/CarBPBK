@@ -72,7 +72,7 @@ input:disabled,select:disabled,textarea:disabled{background:var(--card);opacity:
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 14px}
 .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .grid.when{grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-radius:12px;padding:12px 12px 0;margin-bottom:12px}
-#request .when input{padding:8px}
+#request .when input,#booking .when input{padding:8px}
 label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:14px}
 label.check input{width:22px;min-height:22px;margin:2px 0 0;flex:none;accent-color:var(--royal)}
 .switch{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:12px;padding:12px 14px;cursor:pointer}
