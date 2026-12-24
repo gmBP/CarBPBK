@@ -35,8 +35,8 @@ async function busy(button, work) {
  * work(step) คืนข้อความสำเร็จ หรือ { text, bad, stay } (stay = ค้างไว้จนกดตกลง) ถ้าไม่คืนอะไร หน้าต่างจะปิดทันที
  * step(ข้อความ, ถึงกี่เปอร์เซ็นต์) แจ้งขั้นที่กำลังทำ
  *
- * Apps Script ไม่บอกความคืบหน้าระหว่างทำงาน ตัวเลขในแต่ละขั้นจึงเป็นค่าประมาณที่เข้าใกล้ปลายขั้นแต่ไม่ถึง
- * จะขึ้น 100% เมื่อระบบตอบกลับว่าสำเร็จแล้วเท่านั้น
+ * Apps Script ไม่บอกความคืบหน้าระหว่างทำงาน วงแหวนจึงค่อย ๆ เต็มตามค่าประมาณแต่ไม่ถึงปลายขั้น
+ * จะเต็มวงและขึ้นเครื่องหมายถูกเมื่อระบบตอบกลับว่าสำเร็จแล้วเท่านั้น
  */
 let popup;
 async function saving(label, work, { retrySafe } = {}) {
@@ -44,30 +44,29 @@ async function saving(label, work, { retrySafe } = {}) {
     popup = document.createElement('dialog');
     popup.id = 'saving';
     popup.setAttribute('aria-labelledby', 'savingText');
-    popup.innerHTML = '<div class="face" aria-hidden="true"></div><h2 id="savingText" role="status"></h2><p id="savingNote"></p><progress max="100"></progress><button type="button" class="primary">ตกลง</button>';
+    popup.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="ring" cx="50" cy="50" r="44" pathLength="100"/><path class="tick" pathLength="100" d="M31 52l13 13 26-28"/><path class="cross" pathLength="100" d="M36 36l28 28M64 36L36 64"/></svg><h2 id="savingText" role="status"></h2><p id="savingNote"></p><button type="button" class="primary">ตกลง</button>';
     document.body.append(popup);
     popup.querySelector('button').onclick = () => popup.close();
   }
-  const [face, bar, ok] = ['.face', 'progress', 'button'].map((s) => popup.querySelector(s));
+  const [ring, ok] = ['.ring', 'button'].map((s) => popup.querySelector(s));
   let at = 0, to = 0, from = 0, started = 0;
-  const draw = () => { bar.value = at; face.textContent = Math.floor(at) + '%'; };
+  const draw = () => { ring.style.strokeDashoffset = 100 - at; };
   const step = (text, until) => { $('#savingText').textContent = text; from = at; to = until; started = Date.now(); };
   const timer = setInterval(() => { at = from + (to - from) * 0.97 * (1 - Math.exp((started - Date.now()) / 2500)); draw(); }, 100);
   const stay = (e) => { if (e.type !== 'keydown' || e.key === 'Escape') e.preventDefault(); }; // ปุ่ม Esc และการปิดหน้าเว็บ
   const again = () => { if (!popup.open) popup.showModal(); }; // เบราว์เซอร์ยอมให้ปิดได้ถ้ากดย้อนกลับซ้ำ จึงเปิดคืน
   const finish = (kind, title, note) => {
+    at = 100;
+    draw();
     popup.className = kind;
-    face.textContent = kind === 'done' ? '✓' : '!';
     $('#savingText').textContent = title;
     $('#savingNote').textContent = note;
-    bar.hidden = true;
     ok.hidden = false;
     ok.focus();
   };
   clearTimeout(saving.closing);
   message('');
   popup.className = '';
-  bar.hidden = false;
   ok.hidden = true;
   $('#savingNote').textContent = 'กรุณารอสักครู่ อย่าปิดหน้านี้';
   step(label, 95);
@@ -90,7 +89,7 @@ async function saving(label, work, { retrySafe } = {}) {
   if (!result) return popup.close();
   const { text, bad, stay: keep } = typeof result === 'string' ? { text: result } : result;
   message(text, bad);
-  finish('done', '100% สำเร็จ', text);
+  finish('done', 'สำเร็จ', text);
   if (!bad && !keep) saving.closing = setTimeout(() => popup.close(), 2500);
 }
 
