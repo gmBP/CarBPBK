@@ -161,6 +161,75 @@ test('รหัสเจ้าหน้าที่: ใช้ได้ครั
   assert.throws(() => app.run('staffVerifyCode', ch, app.code()), /รหัสไม่ถูกต้อง/);
 });
 
+const key = (c) => c.repeat(64);
+
+test('รหัสผ่าน: ตั้งครั้งแรกด้วยรหัสทางอีเมล เข้าใช้ เปลี่ยน และเครื่องเดิมหลุด', () => {
+  const app = createApp();
+  assert.throws(() => app.run('staffSignIn', OWNER, key('a')), /ยังไม่ได้ตั้งรหัสผ่าน/);
+  assert.throws(() => app.run('staffSignIn', ME, key('a')), /ไม่มีสิทธิ์เข้าส่วนเจ้าหน้าที่/);
+  const first = app.run('staffVerifyCode', app.run('staffRequestCode', OWNER), app.code(), key('a'));
+  assert.equal(first.passwordSaved, true);
+  const { token } = app.run('staffSignIn', ' ' + OWNER.toUpperCase(), key('a'));
+  assert.equal(app.run('staffLoad', token).password, 'own');
+  assert.throws(() => app.run('staffChangePassword', token, key('b'), key('c')), /รหัสผ่านไม่ถูกต้อง/);
+  assert.throws(() => app.run('staffChangePassword', token, key('a'), 'short'), /รหัสผ่านไม่ถูกต้อง/);
+  const next = app.run('staffChangePassword', token, key('a'), key('c')).token;
+  app.run('staffLoad', next);
+  for (const old of [token, first.token]) assert.throws(() => app.run('staffLoad', old), (e) => e.signIn);
+  assert.throws(() => app.run('staffSignIn', OWNER, key('a')), /รหัสผ่านไม่ถูกต้อง/);
+  assert.ok(!JSON.stringify([app.props, app.books.book]).includes(key('c')), 'ไม่เก็บค่าที่ใช้เข้าระบบได้');
+});
+
+test('รหัสผ่าน: ผิด 5 ครั้งต้องรอ 15 นาที และรหัสทางอีเมลปลดล็อกได้', () => {
+  const app = createApp();
+  app.run('staffVerifyCode', app.run('staffRequestCode', OWNER), app.code(), key('a'));
+  const fail = () => { for (let i = 0; i < 5; i++) assert.throws(() => app.run('staffSignIn', OWNER, key('b')), /รหัสผ่านไม่ถูกต้อง/); };
+  fail();
+  assert.throws(() => app.run('staffSignIn', OWNER, key('a')), /รอ 15 นาที/);
+  app.now += 15 * 60000 + 1;
+  app.run('staffSignIn', OWNER, key('a'));
+  fail();
+  app.run('staffVerifyCode', app.run('staffRequestCode', OWNER), app.code(), key('d'));
+  app.run('staffSignIn', OWNER, key('d'));
+});
+
+test('รหัสผ่าน: จำเครื่อง 30 วัน ไม่จำ 12 ชั่วโมง', () => {
+  const app = createApp();
+  app.run('staffVerifyCode', app.run('staffRequestCode', OWNER), app.code(), key('a'));
+  const short = app.run('staffSignIn', OWNER, key('a')).token;
+  const long = app.run('staffSignIn', OWNER, key('a'), true).token;
+  app.now += 13 * 3600000;
+  assert.throws(() => app.run('staffLoad', short), (e) => e.signIn);
+  app.run('staffLoad', long);
+  assert.throws(() => app.run('staffLoad', long.replace(/\|\d+\|/, '|' + (app.now + 9e10) + '|')), (e) => e.signIn);
+  app.now += 30 * 24 * 3600000;
+  assert.throws(() => app.run('staffLoad', long), (e) => e.signIn);
+});
+
+test('รหัสผ่าน: ผู้ดูแลเท่านั้นที่ตั้งให้ผู้อื่น และคนที่ถูกนำออกต้องตั้งใหม่', () => {
+  const app = createApp();
+  const HELPER = 'helper@bp-school.ac.th';
+  let token = app.signIn();
+  const save = (rows) => app.run('staffSaveTable', token, 'staff', app.run('staffLoad', token).tables.staff, rows);
+  const me = [OWNER, 'ผู้ดูแลระบบ', 'แก้ไข'];
+  save([me, [HELPER, 'ผู้ช่วย', 'แก้ไข']]);
+  assert.throws(() => app.run('staffSetPassword', token, ME, key('b')), /ไม่มีสิทธิ์/);
+  assert.throws(() => app.run('staffSetPassword', token, OWNER, key('b')), /ของตัวเอง/);
+  app.run('staffSetPassword', token, HELPER, key('b'));
+  assert.deepEqual(app.run('staffLoad', token).passwords, [HELPER]);
+  const helper = app.run('staffSignIn', HELPER, key('b')).token;
+  assert.equal(app.run('staffLoad', helper).password, 'given');
+  assert.equal(app.run('staffLoad', helper).passwords, null);
+  assert.throws(() => app.run('staffSetPassword', helper, OWNER, key('c')), /เฉพาะผู้ดูแลระบบ/);
+  const mine = app.run('staffChangePassword', helper, key('b'), key('c')).token;
+  assert.equal(app.run('staffLoad', mine).password, 'own');
+  app.run('staffSetPassword', token, HELPER, key('d'));
+  assert.throws(() => app.run('staffLoad', mine), (e) => e.signIn, 'ผู้ดูแลตั้งใหม่แล้วเครื่องเดิมหลุด');
+  save([me]);
+  save([me, [HELPER, 'ผู้ช่วย', 'แก้ไข']]);
+  assert.throws(() => app.run('staffSignIn', HELPER, key('d')), /ยังไม่ได้ตั้งรหัสผ่าน/);
+});
+
 test('เจ้าหน้าที่แก้ไข: บันทึก แจ้งผู้ขอ เก็บประวัติ และกันบันทึกทับกัน', () => {
   const app = submitted();
   const token = app.signIn();

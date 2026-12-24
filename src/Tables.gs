@@ -39,6 +39,8 @@ function staffSaveTable_(token, key, seen, rows) {
     clean.forEach((row, i) => writeRow_(sheet, i + 2, row));
     const extra = before.length - clean.length;
     if (extra > 0) sheet.getRange(clean.length + 2, 1, extra, SHEETS[key][1].length).clearContent();
+    // คนที่ถูกนำออก ถ้าเพิ่มกลับมาภายหลังต้องตั้งรหัสผ่านใหม่
+    if (key === 'staff') before.map(id).filter((x) => ids.indexOf(x.toLowerCase()) < 0).forEach((x) => PropertiesService.getScriptProperties().deleteProperty('PASSWORD ' + x.toLowerCase()));
     // ไม่เก็บข้อความลายเซ็นลงประวัติ
     const show = (list) => list.map((x) => x.slice(0, 4).join(' ')).join(', ');
     logHistory_('-', who, 'แก้ไขชีต ' + SHEETS[key][0], (show(before) + ' → ' + show(clean)).slice(0, 5000));

@@ -1,11 +1,13 @@
 const KEY = 'carbooking-staff';
-let db, current, challenge;
-// เก็บใน sessionStorage: ปิดแท็บแล้วต้องขอรหัสใหม่
-let session = JSON.parse(sessionStorage.getItem(KEY)); // { token, email }
+let db, current;
+// ปกติเก็บใน sessionStorage: ปิดแท็บแล้วต้องเข้าใหม่ ถ้าเลือกจำเครื่องนี้จะเก็บใน localStorage
+let session = JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY)); // { token, email, remember }
 
 function setSession(s) {
   session = s;
-  if (s) sessionStorage.setItem(KEY, JSON.stringify(s)); else sessionStorage.removeItem(KEY);
+  sessionStorage.removeItem(KEY);
+  localStorage.removeItem(KEY);
+  if (s) (s.remember ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(s));
 }
 
 function signedOut() {
@@ -13,14 +15,16 @@ function signedOut() {
   db = current = undefined;
   $('#list').innerHTML = '';
   $('#who').textContent = '';
-  for (const s of [...SECTIONS, 'verify', 'signout']) $('#' + s).hidden = true;
+  for (const s of [...SECTIONS, 'verify', 'signout', 'changePassword']) $('#' + s).hidden = true;
   $('nav').hidden = $('#hero').hidden = true;
   for (const s of ['calendar', 'report', 'editors', 'papers', 'timeline', 'waiting', 'going', 'fleet', 'lanes', 'kpis', 'bookFleet']) $('#' + s).innerHTML = ''; // ไม่ทิ้งข้อมูลไว้บนหน้า
   $('#booking').reset();
+  $('#ask').elements.password.value = '';
+  $('#passwordBox').close();
   $('#ask').hidden = false;
 }
 
-// ทุกคำสั่งของเจ้าหน้าที่แนบ token ไปด้วย ถ้าหมดอายุให้กลับไปขอรหัส
+// ทุกคำสั่งของเจ้าหน้าที่แนบ token ไปด้วย ถ้าหมดอายุให้กลับไปหน้าเข้าใช้งาน
 async function staffCall(action, ...args) {
   try { return await call(action, session.token, ...args); } catch (e) { if (e.signIn) signedOut(); throw e; }
 }
@@ -55,6 +59,12 @@ async function load() {
   calendar();
   report();
   if (db.canEdit) tables();
+}
+
+/** โหลดข้อมูลใหม่หลังบันทึก ถ้าโหลดไม่ได้ต้องไม่ทำให้เข้าใจว่าบันทึกไม่สำเร็จ */
+async function reload(step) {
+  step('บันทึกแล้ว กำลังโหลดข้อมูลล่าสุด', 95);
+  try { await load(); } catch (e) { throw new Error('บันทึกเรียบร้อยแล้ว แต่โหลดข้อมูลล่าสุดไม่ได้ กรุณาโหลดหน้านี้ใหม่'); }
 }
 
 // คำขอในรูปแบบที่การ์ดรถและตารางเวลาใช้
@@ -219,28 +229,32 @@ $('#booking').onchange = (e) => {
 };
 $('#booking').onsubmit = (e) => {
   e.preventDefault();
-  busy(e.submitter, async () => {
-    if (!formRange(e.target)) throw new Error('เวลากลับต้องอยู่หลังเวลาออก');
+  if (!formRange(e.target)) return message('เวลากลับต้องอยู่หลังเวลาออก', true);
+  saving('กำลังจองรถ', async (step) => {
+    step('กำลังจองรถ', 60);
     const f = readForm(e.target);
     const res = await staffCall('staffBook', f);
     e.target.reset();
-    await load();
+    await reload(step);
     open(res.no);
-    message('จองรถแล้ว เลขที่ ' + res.no + (res.mailed ? ' และแจ้ง ' + f.email.trim() + ' ทางอีเมลแล้ว' : MAIL_FAILED), !res.mailed);
+    return { text: 'จองรถแล้ว เลขที่ ' + res.no + (res.mailed ? ' และแจ้ง ' + f.email.trim() + ' ทางอีเมลแล้ว' : MAIL_FAILED), bad: !res.mailed, stay: true };
   });
 };
 
-async function save(status) {
+function save(status) {
   const f = readForm($('#form'));
   if (status) f.status = status;
   f.opinion = f.opinionChoice === OTHER ? f.opinionOther : f.opinionChoice;
-  if (f.opinionChoice === OTHER && !f.opinion.trim()) throw new Error('กรุณาระบุความเห็นอื่น ๆ');
-  if (f.status === REJECTED && !f.staffNote.trim()) throw new Error('กรุณากรอกเหตุผลที่ไม่อนุมัติในช่องหมายเหตุ');
+  if (f.opinionChoice === OTHER && !f.opinion.trim()) return message('กรุณาระบุความเห็นอื่น ๆ', true);
+  if (f.status === REJECTED && !f.staffNote.trim()) return message('กรุณากรอกเหตุผลที่ไม่อนุมัติในช่องหมายเหตุ', true);
   const no = current.no;
-  const res = await staffCall('staffSave', no, { ...f, updatedAt: current.updatedAt });
-  await load();
-  open(no);
-  message(res.unchanged ? 'ไม่มีข้อมูลที่เปลี่ยน' : 'บันทึกเลขที่ ' + no + ' แล้ว' + (res.mailed ? ' และแจ้งผู้ขอทางอีเมลแล้ว' : MAIL_FAILED), !res.mailed);
+  saving('กำลังบันทึกคำขอ', async (step) => {
+    step('กำลังบันทึกคำขอเลขที่ ' + no, 60);
+    const res = await staffCall('staffSave', no, { ...f, updatedAt: current.updatedAt });
+    await reload(step);
+    open(no);
+    return { text: res.unchanged ? 'ไม่มีข้อมูลที่เปลี่ยน' : 'บันทึกเลขที่ ' + no + ' แล้ว' + (res.mailed ? ' และแจ้งผู้ขอทางอีเมลแล้ว' : MAIL_FAILED), bad: !res.mailed };
+  });
 }
 
 function download(name, blob) {
@@ -264,32 +278,34 @@ $('.month').onclick = (e) => { if (e.target.dataset.by) { month = moveMonth(mont
 $('#form').oninput = changed;
 // ช่องที่กรอกไม่ครบอาจอยู่ในส่วนที่พับไว้ ต้องเปิดให้เห็น
 $('#form').addEventListener('invalid', () => { $('details').open = true; }, true);
-$('#form').onsubmit = (e) => { e.preventDefault(); busy(e.submitter, () => save()); };
+$('#form').onsubmit = (e) => { e.preventDefault(); save(); };
 $('#actions').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   // ยกเลิกคำขอต้องกดสองครั้ง
   if (b.dataset.status === CANCELLED && armed !== b) { armed = b; b.textContent = 'กดอีกครั้งเพื่อยืนยันยกเลิก'; return; }
-  if ($('#form').reportValidity()) busy(b, () => save(b.dataset.status));
+  if ($('#form').reportValidity()) save(b.dataset.status);
 };
 $('#delete').onclick = (e) => {
   const b = e.target;
   if (armed !== b) { armed = b; b.textContent = 'กดอีกครั้งเพื่อยืนยันลบ'; return; }
-  busy(b, async () => {
-    const no = current.no;
+  const no = current.no;
+  saving('กำลังลบคำขอ', async (step) => {
+    step('กำลังลบคำขอเลขที่ ' + no, 60);
     const res = await staffCall('staffDelete', no, current.updatedAt);
     view('queue');
-    await load();
-    message('ลบคำขอเลขที่ ' + no + ' แล้ว' + mailNote(res), !res.mailed);
+    await reload(step);
+    return { text: 'ลบคำขอเลขที่ ' + no + ' แล้ว' + mailNote(res), bad: !res.mailed };
   });
 };
 const mailNote = (res) => (!res.mailed ? MAIL_FAILED : res.notified ? ' และแจ้งผู้ขอทางอีเมลแล้ว' : '');
 $('#list').addEventListener('click', (e) => {
   const no = e.target.dataset.restore;
-  if (no) busy(e.target, async () => {
+  if (no) saving('กำลังกู้คืนคำขอ', async (step) => {
+    step('กำลังกู้คืนคำขอเลขที่ ' + no, 60);
     const res = await staffCall('staffRestore', no);
-    await load();
-    message('กู้คืนคำขอเลขที่ ' + no + ' แล้ว' + mailNote(res), !res.mailed);
+    await reload(step);
+    return { text: 'กู้คืนคำขอเลขที่ ' + no + ' แล้ว' + mailNote(res), bad: !res.mailed };
   });
 });
 $('#files').onclick = (e) => {
@@ -361,6 +377,10 @@ function rowHtml(columns, row) {
 function addRow(key, row) {
   const box = $(`[data-table=${key}] .rows`);
   box.insertAdjacentHTML('beforeend', rowHtml(EDITORS[key][1], row));
+  // เฉพาะผู้ดูแลระบบ และเฉพาะรายชื่อที่บันทึกแล้ว ของตัวเองใช้ปุ่มเปลี่ยนรหัสผ่านด้านบน
+  if (key === 'staff' && db.passwords && row[0] && row[0].toLowerCase() !== session.email) {
+    box.lastElementChild.lastElementChild.insertAdjacentHTML('afterbegin', `<button type="button" data-password="${esc(row[0])}">${db.passwords.includes(row[0].toLowerCase()) ? 'ตั้งรหัสผ่านใหม่' : 'ตั้งรหัสผ่าน (ยังไม่มี)'}</button> `);
+  }
   box.lastElementChild.querySelectorAll('select[data-col]').forEach((s) => {
     const i = [...s.closest('.row-edit').querySelectorAll('[data-col]')].indexOf(s);
     if (row[i]) s.value = row[i];
@@ -376,14 +396,16 @@ function tables() {
 $('#editors').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.password) return openPassword(b.dataset.password);
   const key = b.closest('[data-table]').dataset.table;
   if ('add' in b.dataset) return addRow(key, []);
   if ('remove' in b.dataset) return b.closest('.row-edit').remove();
-  busy(b, async () => {
+  saving('กำลังบันทึก' + EDITORS[key][0], async (step) => {
+    step('กำลังบันทึก' + EDITORS[key][0], 60);
     const rows = [...b.closest('[data-table]').querySelectorAll('.row-edit')].map((r) => [...r.querySelectorAll('[data-col]')].map((x) => x.value));
     await staffCall('staffSaveTable', key, db.tables[key], rows);
-    await load();
-    message('บันทึก' + EDITORS[key][0] + 'แล้ว');
+    await reload(step);
+    return 'บันทึก' + EDITORS[key][0] + 'แล้ว';
   });
 };
 $('#editors').onchange = (e) => {
@@ -399,24 +421,99 @@ $('#editors').onchange = (e) => {
   });
 };
 
+// ---------- เข้าใช้งานและรหัสผ่าน ----------
+
+/** แปลงรหัสผ่านก่อนส่ง เพื่อไม่ให้รหัสผ่านจริงออกจากเครื่อง และเดาย้อนกลับได้ยาก */
+async function passwordKey(email, password) {
+  const bytes = (s) => new TextEncoder().encode(s);
+  const base = await crypto.subtle.importKey('raw', bytes(password.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes('carbpbk|' + email.trim().toLowerCase()), iterations: 600000 }, base, 256);
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** ข้อความผิดพลาดของรหัสผ่านใหม่ หรือค่าว่างถ้าใช้ได้ */
+const weak = (f) => (f.password.length < 8 || !/\p{L}/u.test(f.password) || !/\d/.test(f.password) ? 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัว และมีทั้งตัวอักษรกับตัวเลข'
+  : f.confirm !== undefined && f.confirm !== f.password ? 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน' : '');
+
 $('#ask').onsubmit = (e) => {
   e.preventDefault();
-  busy(e.submitter, async () => {
-    const email = readForm(e.target).email;
-    challenge = await call('staffRequestCode', email);
+  const f = readForm(e.target);
+  const remember = f.remember === 'yes';
+  saving('กำลังเข้าใช้งาน', async (step) => {
+    const res = await call('staffSignIn', f.email, await passwordKey(f.email, f.password), remember).catch((e) => {
+      throw e.message === 'ไม่รู้จักคำสั่งนี้' ? new Error('ระบบรหัสผ่านรอผู้ดูแลอัปเดต Apps Script ระหว่างนี้กด "ตั้งรหัสผ่านครั้งแรก หรือลืมรหัสผ่าน" เพื่อเข้าด้วยรหัสทางอีเมล') : e;
+    });
+    setSession({ ...res, remember });
+    $('#ask').hidden = true;
+    step('กำลังโหลดข้อมูล', 95);
+    await start();
+  }, { retrySafe: true });
+};
+
+let challenge, askedBy;
+$('#forgot').onclick = () => {
+  const input = $('#ask').elements.email;
+  if (!input.reportValidity()) return;
+  askedBy = input.value.trim();
+  saving('กำลังส่งรหัสยืนยันเข้าอีเมล', async () => {
+    challenge = await call('staffRequestCode', askedBy);
     $('#ask').hidden = true;
     $('#verify').reset();
     $('#verify').hidden = false;
-    message('กรุณาดูรหัสในอีเมล ' + email.trim() + ' ถ้าไม่พบใน 1-2 นาที ให้ดูในจดหมายขยะ');
-  });
+    return 'ส่งรหัสไปที่ ' + askedBy + ' แล้ว ถ้าไม่พบใน 1-2 นาที ให้ดูในจดหมายขยะ';
+  }, { retrySafe: true });
 };
 $('#again').onclick = () => { message(''); signedOut(); };
 $('#verify').onsubmit = (e) => {
   e.preventDefault();
-  busy(e.submitter, async () => {
-    setSession(await call('staffVerifyCode', challenge, readForm(e.target).code));
+  const f = readForm(e.target);
+  if (weak(f)) return message(weak(f), true);
+  saving('กำลังตั้งรหัสผ่าน', async (step) => {
+    const res = await call('staffVerifyCode', challenge, f.code, await passwordKey(askedBy, f.password));
+    setSession({ email: res.email, token: res.token });
     $('#verify').hidden = true;
+    step('กำลังโหลดข้อมูล', 95);
     await start();
+    return res.passwordSaved ? 'ตั้งรหัสผ่านแล้ว ครั้งต่อไปใช้อีเมลและรหัสผ่านนี้'
+      : { text: 'เข้าใช้งานแล้ว แต่ยังไม่ได้บันทึกรหัสผ่าน เพราะ Apps Script ยังเป็นรุ่นเดิม กรุณา Deploy เวอร์ชันใหม่', bad: true };
+  }, { retrySafe: true });
+};
+
+// หน้าต่างเดียวใช้ทั้งเปลี่ยนของตัวเอง (target ว่าง) และผู้ดูแลตั้งให้ผู้อื่น
+let target = '';
+function openPassword(email) {
+  target = email || '';
+  const form = $('#passwordForm');
+  const f = form.elements;
+  form.reset();
+  $('#passwordTitle').textContent = target ? 'ตั้งรหัสผ่านให้เจ้าหน้าที่' : 'เปลี่ยนรหัสผ่าน';
+  $('#passwordNote').textContent = target ? target + ' จะใช้รหัสนี้เข้าใช้งาน และเปลี่ยนเองได้ภายหลัง กรุณาแจ้งเจ้าตัวโดยตรง' : 'เครื่องอื่นที่เคยเข้าไว้จะต้องเข้าใช้งานใหม่';
+  for (const x of [f.current, f.confirm]) x.disabled = x.parentNode.hidden = !!target;
+  f.password.type = target ? 'text' : 'password'; // ผู้ดูแลต้องเห็นเพื่อแจ้งเจ้าตัว
+  $('#passwordError').textContent = '';
+  $('#passwordBox').showModal();
+}
+$('#changePassword').onclick = () => openPassword();
+$('#passwordCancel').onclick = () => $('#passwordBox').close();
+$('#passwordForm').onsubmit = (e) => {
+  e.preventDefault();
+  const f = readForm(e.target);
+  $('#passwordError').textContent = weak(f);
+  if (weak(f)) return;
+  saving('กำลังบันทึกรหัสผ่าน', async () => {
+    const key = await passwordKey(target || session.email, f.password);
+    if (target) {
+      await staffCall('staffSetPassword', target, key);
+      db.passwords.push(target.toLowerCase());
+      const button = [...document.querySelectorAll('[data-password]')].find((b) => b.dataset.password === target);
+      if (button) button.textContent = 'ตั้งรหัสผ่านใหม่';
+    } else {
+      const res = await staffCall('staffChangePassword', await passwordKey(session.email, f.current), key, !!session.remember);
+      setSession({ ...res, remember: session.remember });
+    }
+    $('#passwordBox').close();
+    e.target.reset();
+    return target ? 'ตั้งรหัสผ่านให้ ' + target + ' แล้ว' : 'เปลี่ยนรหัสผ่านแล้ว';
   });
 };
 $('#signout').onclick = () => { message(''); signedOut(); };
@@ -426,6 +523,8 @@ async function start() {
   $('#signout').hidden = false;
   await load();
   $('nav').hidden = false;
+  $('#changePassword').hidden = !['own', 'given'].includes(db.password);
+  if (db.password === 'given') message('รหัสผ่านนี้ผู้ดูแลระบบตั้งให้ กดปุ่ม "รหัสผ่าน" ด้านบนเพื่อตั้งรหัสของท่านเอง');
   view(page === 'detail' ? 'queue' : page);
 }
 

@@ -97,6 +97,24 @@ button.big{width:100%;min-height:52px;font-size:17px}
 
 .help{text-align:center;margin-top:24px}
 
+/* หน้าต่างกลางจอ: กำลังบันทึก และรหัสผ่าน */
+#saving,.box{width:min(420px,92vw);border:0;border-radius:18px;padding:26px;color:var(--ink)}
+#saving::backdrop,.box::backdrop{background:rgba(6,18,45,.6)}
+#saving{text-align:center}
+#saving .face{width:96px;height:96px;margin:0 auto 14px;border-radius:50%;background:var(--soft);color:var(--royal);font-size:26px;font-weight:700;line-height:96px;font-variant-numeric:tabular-nums}
+#saving.done .face{background:var(--okbg);color:var(--ok);font-size:46px}
+#saving.failed .face{background:var(--badbg);color:var(--bad);font-size:46px}
+#saving p{white-space:pre-line;overflow-wrap:anywhere;color:var(--mut);margin:6px 0 16px}
+#saving button{min-width:140px}
+#saving progress{appearance:none;display:block;width:100%;height:12px;border:0;border-radius:99px;overflow:hidden;background:var(--soft)}
+#saving progress::-webkit-progress-bar{background:var(--soft)}
+#saving progress::-webkit-progress-value{background:var(--royal);border-radius:99px}
+#saving progress::-moz-progress-bar{background:var(--royal);border-radius:99px}
+#passwordError{color:var(--bad);font-weight:600}
+#passwordError:empty{display:none}
+#forgot{margin-top:10px;font-size:15px}
+.login .check{margin:0 0 14px}
+
 /* หน้าต่างดูไฟล์แนบ */
 #files button{max-width:100%;overflow-wrap:anywhere}
 #viewer{width:min(1100px,96vw);height:94dvh;max-width:none;max-height:none;padding:0;border:0;border-radius:14px;overflow:hidden}
@@ -214,6 +232,8 @@ dt{color:var(--mut)}
 dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 
 @media(min-width:701px){.steps{font-size:14px;margin-inline:0}}
+nav svg{flex:none}
+@media(max-width:1400px){.me span:has(~#changePassword:not([hidden])){display:none}}
 @media(max-width:1180px){.brand span{display:none}nav button{padding:8px 10px}.me span{display:none}}
 @media(max-width:940px){
   header .in{min-height:60px;padding:0 16px}

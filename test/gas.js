@@ -58,7 +58,7 @@ function createApp({ existing, now = '2026-12-24T03:00:00Z', owner = 'owner@bp-s
     Date: FakeDate,
     console: { log() {}, error() {} },
     Session: { getEffectiveUser: () => ({ getEmail: () => owner }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => app.props[k] || null, setProperty: (k, v) => { app.props[k] = v; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => app.props[k] || null, setProperty: (k, v) => { app.props[k] = v; }, deleteProperty: (k) => { delete app.props[k]; } }) },
     CacheService: { getScriptCache: () => ({
       get: (k) => (app.cache[k] && app.cache[k].until > app.now ? app.cache[k].v : null),
       put: (k, v, s) => { app.cache[k] = { v, until: app.now + s * 1000 }; },

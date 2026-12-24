@@ -140,7 +140,7 @@ $('#dayDate').onchange = (e) => { if (e.target.value) { day = e.target.value; bo
 $('.month').onclick = (e) => { if (e.target.dataset.by) { month = moveMonth(month, Number(e.target.dataset.by)); calendar(); } };
 $('#list').onclick = (e) => {
   const no = e.target.dataset.doc;
-  if (no) busy(e.target, async () => { await call('mailMyDocument', user.email, no); message('ส่งเอกสารเลขที่ ' + no + ' ไปที่ ' + user.email + ' แล้ว'); });
+  if (no) saving('กำลังส่งเอกสารเข้าอีเมล', async () => { await call('mailMyDocument', user.email, no); return 'ส่งเอกสารเลขที่ ' + no + ' ไปที่ ' + user.email + ' แล้ว'; });
 };
 $('#switch').onclick = () => { forget(); user = null; $('#enter').reset(); $('#request').reset(); clearPad(); $('#list').innerHTML = ''; message(''); render(); ask(); };
 
@@ -177,16 +177,19 @@ function clearPad() { ink.clearRect(0, 0, pad.width, pad.height); signed = false
 $('#clear').onclick = clearPad;
 
 const MB = 1024 * 1024;
-async function attachments() {
+async function attachments(step) {
   const files = [...$('#files').files];
   if (files.length > 3) throw new Error('แนบไฟล์ได้ไม่เกิน 3 ไฟล์');
-  return Promise.all(files.map(async (f) => {
+  const ready = [];
+  for (const [i, f] of files.entries()) {
+    step('กำลังเตรียมไฟล์แนบ ' + (i + 1) + ' จาก ' + files.length, 25 * (i + 1) / files.length);
     // รูปจากมือถือมักใหญ่ ย่อให้พออ่านได้เพื่อส่งเร็วขึ้น
     const url = f.type.startsWith('image/') && f.size > MB ? (await shrink(f, 2000, 2000)).toDataURL('image/jpeg', 0.85) : await readAsDataUrl(f);
     const data = url.split(',')[1] || '';
     if (data.length > 5 * MB * 4 / 3) throw new Error('ไฟล์ ' + f.name + ' ใหญ่เกิน 5 MB');
-    return { name: f.name, data };
-  }));
+    ready.push({ name: f.name, data });
+  }
+  return ready;
 }
 
 // ฟอร์มมี 2 ตอน: ข้อมูลการเดินทาง แล้วเอกสารกับลายเซ็น
@@ -218,9 +221,11 @@ $('#request').onsubmit = (e) => {
     $('#request').scrollIntoView({ block: 'start' });
     return;
   }
-  busy(e.submitter, async () => {
+  saving('กำลังเตรียมคำขอ', async (step) => {
+    const files = await attachments(step);
+    step(files.length ? 'กำลังส่งคำขอและไฟล์แนบ' : 'กำลังส่งคำขอ', 95);
     const res = await call('submitRequest', { ...f, email: user.email, name: user.name, policy: $('#policy').checked,
-      signature: signed ? pad.toDataURL('image/png') : '', files: await attachments() });
+      signature: signed ? pad.toDataURL('image/png') : '', files });
     user = { ...user, position: f.position, department: f.department, phone: f.phone, docs: { ...user.docs, ...(res.docKey && { [res.no]: res.docKey }) } };
     remember();
     boards = {};
@@ -228,7 +233,7 @@ $('#request').onsubmit = (e) => {
     clearPad();
     render();
     tab('mine');
-    message('ส่งคำขอแล้ว เลขที่ ' + res.no + (res.mailed ? '\nส่งอีเมลยืนยันไปที่ ' + user.email + ' แล้ว' : MAIL_FAILED), !res.mailed);
+    return { text: 'ส่งคำขอแล้ว เลขที่ ' + res.no + (res.mailed ? '\nส่งอีเมลยืนยันไปที่ ' + user.email + ' แล้ว' : MAIL_FAILED), bad: !res.mailed, stay: true };
   });
 };
 
