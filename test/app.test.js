@@ -163,6 +163,23 @@ test('รหัสเจ้าหน้าที่: ใช้ได้ครั
 
 const key = (c) => c.repeat(64);
 
+test('รหัสเจ้าหน้าที่: ขอได้ 5 ครั้งต่อชั่วโมง', () => {
+  const app = createApp();
+  for (let i = 0; i < 5; i++) { app.run('staffRequestCode', OWNER); app.now += 61000; }
+  assert.throws(() => app.run('staffRequestCode', OWNER), /ครบ 5 ครั้ง/);
+  assert.equal(app.mail.length, 5);
+  app.now += 3600000;
+  app.run('staffRequestCode', OWNER);
+});
+
+test('รหัสเจ้าหน้าที่: ถูกลบออกจากรายชื่อหลังขอรหัส ตั้งรหัสผ่านไม่ได้', () => {
+  const app = createApp();
+  const ch = app.run('staffRequestCode', OWNER);
+  app.sheet('เจ้าหน้าที่').rows[1] = ['new@bp-school.ac.th', '', ''];
+  assert.throws(() => app.run('staffVerifyCode', ch, app.code(), key('a')), /ไม่มีสิทธิ์เข้าส่วนเจ้าหน้าที่/);
+  assert.ok(!Object.keys(app.props).some((k) => k.startsWith('PASSWORD')));
+});
+
 test('รหัสผ่าน: ตั้งครั้งแรกด้วยรหัสทางอีเมล เข้าใช้ เปลี่ยน และเครื่องเดิมหลุด', () => {
   const app = createApp();
   assert.throws(() => app.run('staffSignIn', OWNER, key('a')), /ยังไม่ได้ตั้งรหัสผ่าน/);
