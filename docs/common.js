@@ -1,4 +1,39 @@
 const $ = (s) => document.querySelector(s);
+// เมนูมือถือมีได้ 4 ปุ่ม ถ้ามีมากกว่านั้น ปุ่มที่ 4 เป็น "เพิ่มเติม" ที่เปิดรายการที่เหลือ จอคอมแสดงครบตามปกติ
+const NAV_MAX = 4;
+let moreButton, moreList;
+function closeMore() {
+  if (!moreButton) return;
+  moreList.hidden = true;
+  moreButton.setAttribute('aria-expanded', 'false');
+}
+/** เลือกเมนูที่เปิดอยู่ และจัดปุ่มใหม่ตามเมนูที่ผู้ใช้คนนี้มีสิทธิ์เห็น */
+function selectTab(name) {
+  const nav = $('nav');
+  if (!moreButton) {
+    nav.insertAdjacentHTML('beforeend', '<div class="more-list" id="moreList" hidden></div><button type="button" class="more" aria-expanded="false" aria-controls="moreList"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span></span></button>');
+    moreButton = nav.lastElementChild;
+    moreList = moreButton.previousElementSibling;
+    moreButton.onclick = () => {
+      moreList.hidden = !moreList.hidden;
+      moreButton.setAttribute('aria-expanded', String(!moreList.hidden));
+    };
+    document.addEventListener('click', (e) => { if (!moreButton.contains(e.target)) closeMore(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMore(); });
+  }
+  const tabs = [...nav.querySelectorAll(':scope > [data-tab]')];
+  const shown = tabs.filter((b) => !b.hidden);
+  const extra = shown.length > NAV_MAX ? shown.slice(NAV_MAX - 1) : [];
+  tabs.forEach((b) => { b.classList.toggle('on', b.dataset.tab === name); b.classList.toggle('extra', extra.includes(b)); });
+  const open = extra.find((b) => b.dataset.tab === name);
+  moreButton.hidden = !extra.length;
+  moreButton.classList.toggle('on', !!open);
+  moreButton.lastElementChild.textContent = open ? open.textContent : 'เพิ่มเติม';
+  moreButton.setAttribute('aria-label', open ? 'เพิ่มเติม ตอนนี้เปิด' + open.textContent : 'เพิ่มเติม');
+  moreList.innerHTML = extra.map((b) => `<button type="button" data-tab="${b.dataset.tab}"${b === open ? ' class="on"' : ''}>${b.innerHTML}</button>`).join('');
+  closeMore();
+}
+
 // แถบบนโปร่งใสเมื่ออยู่บนแบนเนอร์ และทึบเมื่อเลื่อนลง
 const onScroll = () => document.documentElement.classList.toggle('scrolled', scrollY > 24);
 addEventListener('scroll', onScroll, { passive: true });

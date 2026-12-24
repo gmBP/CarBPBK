@@ -16,7 +16,7 @@ function tab(name) {
   document.body.dataset.view = name;
   document.querySelectorAll('[data-in]').forEach((el) => { el.hidden = !el.dataset.in.split(' ').includes(name); });
   $('#mine').hidden = name !== 'mine';
-  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+  selectTab(name);
   if (name === 'cal') calendar();
   if (name === 'mine') refresh();
   if (name === 'home' || name === 'new') board();

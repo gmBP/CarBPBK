@@ -47,8 +47,7 @@ function view(name) {
   page = name;
   for (const s of SECTIONS) $('#' + s).hidden = s !== name;
   $('#hero').hidden = name !== 'home';
-  const tab = name === 'detail' ? 'queue' : name;
-  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  selectTab(name === 'detail' ? 'queue' : name);
 }
 
 async function load() {
