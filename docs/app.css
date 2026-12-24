@@ -101,15 +101,17 @@ button.big{width:100%;min-height:52px;font-size:17px}
 #saving,.box{width:min(420px,92vw);border:0;border-radius:18px;padding:26px;color:var(--ink)}
 #saving::backdrop,.box::backdrop{background:rgba(6,18,45,.6)}
 #saving{text-align:center}
-#saving .face{width:96px;height:96px;margin:0 auto 14px;border-radius:50%;background:var(--soft);color:var(--royal);font-size:26px;font-weight:700;line-height:96px;font-variant-numeric:tabular-nums}
-#saving.done .face{background:var(--okbg);color:var(--ok);font-size:46px}
-#saving.failed .face{background:var(--badbg);color:var(--bad);font-size:46px}
+#saving svg{display:block;width:104px;height:104px;margin:0 auto 16px;fill:none;stroke:var(--soft);stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+#saving .ring{stroke:var(--royal);stroke-dasharray:100;transform-origin:center;animation:turn 1.1s linear infinite;transition:stroke-dashoffset .35s,stroke .35s}
+#saving .tick,#saving .cross{stroke-dasharray:100;stroke-dashoffset:100;opacity:0}
+#saving.done .ring{stroke:var(--ok)}
+#saving.failed .ring{stroke:var(--bad)}
+#saving.done .tick{stroke:var(--ok);opacity:1;animation:draw .35s .3s both}
+#saving.failed .cross{stroke:var(--bad);opacity:1;animation:draw .35s .3s both}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes draw{to{stroke-dashoffset:0}}
 #saving p{white-space:pre-line;overflow-wrap:anywhere;color:var(--mut);margin:6px 0 16px}
 #saving button{min-width:140px}
-#saving progress{appearance:none;display:block;width:100%;height:12px;border:0;border-radius:99px;overflow:hidden;background:var(--soft)}
-#saving progress::-webkit-progress-bar{background:var(--soft)}
-#saving progress::-webkit-progress-value{background:var(--royal);border-radius:99px}
-#saving progress::-moz-progress-bar{background:var(--royal);border-radius:99px}
 #passwordError{color:var(--bad);font-weight:600}
 #passwordError:empty{display:none}
 #forgot{margin-top:10px;font-size:15px}
@@ -278,4 +280,4 @@ nav svg{flex:none}
   .date span{display:inline}
   .chip{font-size:14px;padding:8px 10px}
 }
-@media(prefers-reduced-motion:reduce){.switch input::after{transition:none}}
+@media(prefers-reduced-motion:reduce){#saving .ring{animation-duration:4s}.switch input::after{transition:none}}
