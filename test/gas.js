@@ -17,7 +17,7 @@ class Book {
 
 class Sheet {
   constructor() { this.rows = []; this.max = 1000; }
-  getLastRow() { return this.rows.length; }
+  getLastRow() { return this.rows.findLastIndex((r) => r.some(Boolean)) + 1; }
   getMaxRows() { return this.max; }
   insertRowAfter() { this.max += 1; }
   setFrozenRows() {}
@@ -38,6 +38,7 @@ class Sheet {
         });
         return range;
       },
+      clearContent: () => { for (let i = 0; i < height; i++) this.rows[row - 1 + i] = []; return range; },
       getDisplayValues: () => Array.from({ length: height }, (_, i) =>
         Array.from({ length: width }, (_, j) => (this.rows[row - 1 + i] || [])[j] || '')),
     };
@@ -45,8 +46,9 @@ class Sheet {
   }
 }
 
-function createApp({ existing, now = '2026-12-24T03:00:00Z', owner = 'owner@bp-school.ac.th' } = {}) {
-  const app = { now: new Date(now).getTime(), mail: [], mailDown: false, books: {}, props: {}, cache: {} };
+function createApp({ existing, now = '2026-12-24T03:00:00Z', owner = 'owner@bp-school.ac.th', reverse = false } = {}) {
+  const app = { now: new Date(now).getTime(), mail: [], mailDown: false, books: {}, props: {}, cache: {}, files: {} };
+  const driveFile = (id) => ({ getId: () => id, getBlob: () => app.files[id], setTrashed: () => { delete app.files[id]; } });
   class FakeDate extends Date {
     constructor(...a) { if (a.length) super(...a); else super(app.now); }
     static now() { return app.now; }
@@ -69,7 +71,18 @@ function createApp({ existing, now = '2026-12-24T03:00:00Z', owner = 'owner@bp-s
       openById: (id) => app.books[id],
       create: () => (app.books.book = new Book()),
     },
+    DriveApp: {
+      createFolder: () => ({ getId: () => 'folder' }),
+      getFolderById: (id) => {
+        if (id !== 'folder') throw new Error('no folder');
+        return { createFile: (blob) => { const f = crypto.randomUUID(); app.files[f] = blob; return driveFile(f); } };
+      },
+      getFileById: driveFile,
+    },
     Utilities: {
+      base64Decode: (s) => [...Buffer.from(s, 'base64')],
+      base64Encode: (b) => Buffer.from(b).toString('base64'),
+      newBlob: (bytes, type, name) => ({ getBytes: () => bytes, getContentType: () => type, getName: () => name }),
       getUuid: () => crypto.randomUUID(),
       computeHmacSha256Signature: (t, k) => crypto.createHmac('sha256', k).update(t).digest(),
       base64EncodeWebSafe: (b) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
@@ -84,7 +97,9 @@ function createApp({ existing, now = '2026-12-24T03:00:00Z', owner = 'owner@bp-s
       createTextOutput: (text) => { const out = { text, setMimeType: () => out }; return out; },
     },
   });
-  for (const f of ['Store.gs', 'Mail.gs', 'Code.gs']) vm.runInContext(read(f), context, { filename: f });
+  // ลำดับไฟล์ใน Apps Script ขึ้นกับหน้าแก้ไข โค้ดต้องใช้ได้ทุกลำดับ
+  const sources = fs.readdirSync(SRC).filter((f) => f.endsWith('.gs')).sort();
+  for (const f of reverse ? sources.reverse() : sources) vm.runInContext(read(f), context, { filename: f });
 
   // เรียกเหมือนหน้าเว็บ: ส่งข้อความ JSON เข้า doPost แล้วอ่าน JSON กลับ
   app.post = (body) => JSON.parse(context.doPost({ postData: { contents: body } }).text);
@@ -93,6 +108,8 @@ function createApp({ existing, now = '2026-12-24T03:00:00Z', owner = 'owner@bp-s
     if (out.error) throw Object.assign(new Error(out.error), { signIn: out.signIn });
     return out.data;
   };
+  /** แก้คำขอผ่านคำสั่งเจ้าหน้าที่ เหมือนกดบันทึกในหน้าเว็บ */
+  app.save = (token, no, changes) => app.run('staffSave', token, no, { ...app.run('staffLoad', token).requests.find((r) => r.no === no), ...changes });
   app.sheet = (name) => app.books.book.getSheetByName(name);
   app.code = () => app.mail.at(-1).body.match(/\d{8}/)[0];
   app.signIn = (email = owner) => app.run('staffVerifyCode', app.run('staffRequestCode', email), app.code()).token;

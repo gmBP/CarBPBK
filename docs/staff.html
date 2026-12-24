@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <title>ระบบขอใช้รถ · ส่วนเจ้าหน้าที่</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
@@ -24,10 +24,11 @@
     <label>รหัส 8 หลัก<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
     <div class="row"><button class="primary">เข้าใช้งาน</button><button type="button" id="again">ใช้อีเมลอื่นหรือขอรหัสใหม่</button></div>
   </form>
+  <nav hidden><button data-tab="queue">คำขอ</button><button data-tab="cal">ปฏิทิน</button><button data-tab="reports">รายงาน</button><button data-tab="tables">ข้อมูลหลัก</button></nav>
   <section id="queue" hidden>
     <h1>คำขอทั้งหมด</h1>
     <div class="grid">
-      <label>ค้นหา<input id="search" type="search" placeholder="เลขที่ ชื่อ หรือสถานที่"></label>
+      <label>ค้นหา<input id="search" type="search" placeholder="เลขที่ ชื่อ สถานที่ หรือสแกน QR"></label>
       <label>สถานะ<select id="filter"></select></label>
     </div>
     <div id="list"></div>
@@ -36,21 +37,54 @@
     <button id="back">‹ กลับ</button>
     <h1 id="title"></h1>
     <form id="form">
-      <h2>การพิจารณาและจัดรถ</h2>
-      <div class="grid">
+      <div class="card" id="step">
+        <h2 id="stepTitle"></h2>
+        <div id="timeline"></div>
+        <div data-for="head">
+          <label>ความเห็นหัวหน้างานยานพาหนะ<select name="opinionChoice"></select></label>
+          <label id="otherBox" hidden>ระบุความเห็นอื่น ๆ<input name="opinionOther" maxlength="300"></label>
+          <div class="grid">
+            <label>รถที่จัดให้<select name="vehicle"></select></label>
+            <label>พนักงานขับรถ<select name="driver"></select></label>
+          </div>
+          <div id="overlap" class="warn" hidden><p></p><label class="check"><input type="checkbox" name="allowOverlap" value="yes"><span>ยืนยันใช้รถหรือคนขับซ้อนกัน</span></label></div>
+        </div>
+        <div class="grid" data-for="trip">
+          <label>เลขไมล์ออก<input name="mileageOut" inputmode="numeric" maxlength="9"></label>
+          <label>เลขไมล์กลับ<input name="mileageIn" inputmode="numeric" maxlength="9"></label>
+          <label>หมายเหตุคนขับ<input name="driverNote" maxlength="500"></label>
+        </div>
+        <label>หมายเหตุถึงผู้ขอ (ต้องกรอกถ้าไม่อนุมัติ)<textarea name="staffNote" maxlength="500"></textarea></label>
+        <div class="row" id="actions"></div>
+      </div>
+      <div class="row" id="papers"></div>
+      <details>
+        <summary>แก้ไขข้อมูลคำขอหรือสถานะ</summary>
         <label>สถานะ<select name="status"></select></label>
-        <label>รถที่จัดให้<select name="vehicle"></select></label>
-        <label>พนักงานขับรถ<select name="driver"></select></label>
-      </div>
-      <label>หมายเหตุถึงผู้ขอ (เช่น เหตุผลที่ไม่อนุมัติ)<textarea name="staffNote" maxlength="500"></textarea></label>
-      <h2>ผู้ขอ</h2>
-      <div class="grid">
-        <label>ชื่อ-สกุล<input name="name" maxlength="100" required></label>
-        <label>อีเมล<input name="email" type="email" required></label>
-      </div>
-      <div id="fields"></div>
-      <button class="primary">บันทึกและแจ้งผู้ขอทางอีเมล</button>
+        <h2>ผู้ขอ</h2>
+        <div class="grid">
+          <label>ชื่อ-สกุล<input name="name" maxlength="100" required></label>
+          <label>อีเมล<input name="email" type="email" required></label>
+        </div>
+        <div id="fields"></div>
+        <button class="primary">บันทึกและแจ้งผู้ขอทางอีเมล</button>
+      </details>
     </form>
+  </section>
+  <section id="cal" hidden>
+    <h1>ปฏิทินใช้รถ</h1>
+    <div class="row month"><button data-by="-1" aria-label="เดือนก่อน">‹</button><h2 id="month"></h2><button data-by="1" aria-label="เดือนถัดไป">›</button></div>
+    <div id="calendar"></div>
+  </section>
+  <section id="reports" hidden>
+    <h1>รายงานสรุปการใช้รถ</h1>
+    <div class="row"><label>ช่วงเวลา<select id="period"></select></label><button id="csv">ดาวน์โหลดรายการ (CSV เปิดใน Excel/Sheets ได้)</button></div>
+    <div id="report"></div>
+  </section>
+  <section id="tables" hidden>
+    <h1>ข้อมูลหลัก</h1>
+    <p class="mut">รถ คนขับ หรือผู้อนุมัติที่เลิกใช้ ให้เปลี่ยนเป็น "ปิด" แทนการลบ เพื่อให้เอกสารเดิมยังแสดงครบ</p>
+    <div id="editors"></div>
   </section>
 </main>
 <script src="config.js"></script>

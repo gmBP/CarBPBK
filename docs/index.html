@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <title>ระบบขอใช้รถโรงเรียน</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap">
@@ -24,18 +24,33 @@
     <p class="mut">ถ้าใช้เครื่องร่วมกับผู้อื่น ให้กด "เปลี่ยนผู้ใช้" เมื่อใช้เสร็จ</p>
   </form>
 
+  <nav><button data-tab="mine">คำขอของฉัน</button><button data-tab="new">ขอใช้รถ</button><button data-tab="cal">ตารางรถ</button></nav>
+
+  <section id="cal" hidden>
+    <h1>ตารางใช้รถ</h1>
+    <p class="mut">ทุกคนดูได้ แสดงเฉพาะรถและเวลา ไม่แสดงชื่อผู้ขอหรือสถานที่</p>
+    <div class="row month"><button data-by="-1" aria-label="เดือนก่อน">‹</button><h2 id="month"></h2><button data-by="1" aria-label="เดือนถัดไป">›</button></div>
+    <div id="calendar"></div>
+  </section>
+
   <div id="app" hidden>
-    <nav><button data-tab="mine">คำขอของฉัน</button><button data-tab="new">ขอใช้รถ</button></nav>
     <section id="mine"><h1>คำขอของฉัน</h1><p class="mut">หากข้อมูลไม่ถูกต้องหรือต้องการยกเลิก กรุณาติดต่อเจ้าหน้าที่งานยานพาหนะ</p><div id="list"></div></section>
     <section id="new" hidden>
       <h1>ขอใช้รถโรงเรียน</h1>
       <form id="request">
         <div id="fields"></div>
+        <h2>เอกสารแนบ</h2>
+        <label>บันทึกขออนุญาตไปราชการ และหนังสือที่เกี่ยวข้อง<input id="files" type="file" accept="application/pdf,image/jpeg,image/png" multiple></label>
+        <p class="mut">PDF, JPG หรือ PNG ไม่เกิน 3 ไฟล์ ไฟล์ละไม่เกิน 5 MB</p>
+        <h2>ลายมือชื่อผู้ขอ</h2>
+        <canvas id="pad" width="600" height="180" aria-label="พื้นที่เซ็นชื่อ"></canvas>
+        <div class="row"><button type="button" id="clear">ล้างลายเซ็น</button><span class="mut">ถ้าไม่เซ็นตรงนี้ ให้เซ็นในเอกสารที่พิมพ์ออกมา</span></div>
         <label class="check"><input id="policy" type="checkbox" required><span>ข้าพเจ้าได้รับอนุญาตไปราชการจากผู้อำนวยการโรงเรียน และจะปฏิบัติตามระเบียบโรงเรียนว่าด้วยการควบคุมดูแลการใช้รถโรงเรียน</span></label>
         <button class="primary">ส่งคำขอ</button>
       </form>
     </section>
   </div>
+  <p class="mut foot"><a href="staff.html">สำหรับเจ้าหน้าที่</a></p>
 </main>
 <script src="config.js"></script>
 <script src="common.js"></script>

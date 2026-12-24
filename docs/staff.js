@@ -13,7 +13,9 @@ function signedOut() {
   db = current = undefined;
   $('#list').innerHTML = '';
   $('#who').textContent = '';
-  $('#queue').hidden = $('#detail').hidden = $('#verify').hidden = $('#signout').hidden = true;
+  for (const s of [...SECTIONS, 'verify', 'signout']) $('#' + s).hidden = true;
+  $('nav').hidden = true;
+  for (const s of ['calendar', 'report', 'editors', 'papers', 'timeline']) $('#' + s).innerHTML = ''; // ไม่ทิ้งข้อมูลไว้บนหน้า
   $('#ask').hidden = false;
 }
 
@@ -24,54 +26,266 @@ async function staffCall(action, ...args) {
 
 $('#fields').innerHTML = tripFields();
 
+// ---------- หน้าต่าง ๆ ----------
+
+let page = 'queue';
+let month = today().slice(0, 7);
+const SECTIONS = ['queue', 'detail', 'cal', 'reports', 'tables'];
+
+function view(name) {
+  page = name;
+  for (const s of SECTIONS) $('#' + s).hidden = s !== name;
+  const tab = name === 'detail' ? 'queue' : name;
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+}
+
 async function load() {
   const status = $('#filter').value;
   db = await staffCall('staffLoad');
   $('#filter').innerHTML = '<option value="">ทุกสถานะ</option>' + options(db.statuses);
   $('#filter').value = status;
+  $('nav [data-tab=tables]').hidden = !db.canEdit;
   list();
+  calendar();
+  report();
+  if (db.canEdit) tables();
+}
+
+// เครื่องสแกน QR จะพิมพ์ลิงก์ทั้งบรรทัดลงช่องค้นหา ให้ดึงเฉพาะเลขที่ออกมา
+function searchText() {
+  const q = $('#search').value.trim();
+  const at = q.indexOf('#no=');
+  return (at < 0 ? q : new URLSearchParams(q.slice(at + 1)).get('no')).toLowerCase();
 }
 
 function list() {
-  const q = $('#search').value.trim().toLowerCase();
+  const q = searchText();
   const s = $('#filter').value;
   const rows = db.requests.filter((r) => (!s || r.status === s) && [r.no, r.name, r.destination].join(' ').toLowerCase().includes(q));
   $('#list').innerHTML = rows.map((r) => `<div class="card">
     <span class="pill">${esc(r.status)}</span> <span class="mut">เลขที่ ${esc(r.no)}</span>
     <div><b>${esc(r.destination)}</b></div>
     <div class="mut">${esc(r.name)} · ${esc(r.department)}<br>${esc(when(r))}<br>${esc(r.vehicle || 'ขอ' + r.vehicleType)}${r.driver ? ' · ' + esc(r.driver) : ''}</div>
-    <div class="row"><button data-no="${esc(r.no)}">เปิดและแก้ไข</button></div>
+    <div class="row"><button data-no="${esc(r.no)}">${db.canEdit ? 'เปิดและดำเนินการ' : 'เปิดดู'}</button></div>
   </div>`).join('') || '<p>ไม่มีคำขอ</p>';
-  view(false);
 }
 
-function view(detail) { $('#queue').hidden = detail; $('#detail').hidden = !detail; }
+function calendar() {
+  $('#month').textContent = thaiMonth(month);
+  const rows = db.requests.filter((r) => !STOPPED.includes(r.status) && r.startDate.slice(0, 7) <= month && r.endDate.slice(0, 7) >= month);
+  $('#calendar').innerHTML = calendarHtml(month, rows.map((r) => ({
+    ...r, approved: APPROVED.includes(r.status), label: [hours(r), r.vehicle || 'ขอ' + r.vehicleType, r.driver, r.destination].filter(Boolean).join(' · '),
+  })));
+}
 
-// คงค่าเดิมไว้ในตัวเลือก แม้รถหรือคนขับถูกลบออกจากชีตแล้ว
+// ---------- รายละเอียดคำขอ ----------
+
+const HEAD = 'รอหัวหน้างานยานพาหนะ', DEPUTY = 'รอรองผู้อำนวยการ', DIRECTOR = 'รอผู้อำนวยการ';
+const READY = 'อนุมัติแล้ว รอเดินทาง', TRAVELLING = 'กำลังเดินทาง', DONE = 'เสร็จสิ้น', REJECTED = 'ไม่อนุมัติ', CANCELLED = 'ยกเลิก';
+const STOPPED = [REJECTED, CANCELLED];
+const APPROVED = [READY, TRAVELLING, DONE];
+const OTHER = 'อื่น ๆ (ระบุ)';
+
+// ปุ่มของแต่ละขั้น: [ข้อความ, สถานะถัดไป, แบบปุ่ม]
+const CANCEL = ['ยกเลิกคำขอ', CANCELLED, 'danger'];
+const NEXT = {
+  [HEAD]: ['1. ความเห็นหัวหน้างานยานพาหนะ', [['บันทึกและส่งต่อรองผู้อำนวยการ', DEPUTY, 'primary'], ['ไม่เห็นควร', REJECTED, 'danger'], CANCEL]],
+  [DEPUTY]: ['2. รองผู้อำนวยการ', [['อนุญาต', DIRECTOR, 'primary'], ['ไม่อนุญาต', REJECTED, 'danger'], CANCEL]],
+  [DIRECTOR]: ['3. ผู้อำนวยการ', [['อนุญาต', READY, 'primary'], ['ไม่อนุญาต', REJECTED, 'danger'], CANCEL]],
+  [READY]: ['อนุมัติครบแล้ว รอเดินทาง', [['เริ่มเดินทางแทนคนขับ', TRAVELLING, 'primary'], CANCEL]],
+  [TRAVELLING]: ['กำลังเดินทาง', [['ปิดงานแทนคนขับ', DONE, 'primary']]],
+};
+
+// คงค่าเดิมไว้ในตัวเลือก แม้รถหรือคนขับถูกปิดใช้งานแล้ว
 const choices = (items, now) => '<option value="">ยังไม่จัด</option>' + options(now && !items.includes(now) ? [now, ...items] : items);
 
-$('#list').onclick = (e) => {
-  if (!e.target.dataset.no) return;
-  current = db.requests.find((r) => r.no === e.target.dataset.no);
-  const f = $('#form').elements;
+function open(no) {
+  current = db.requests.find((r) => r.no === no);
+  const form = $('#form');
+  const f = form.elements;
+  form.reset();
   f.status.innerHTML = options(db.statuses);
   f.vehicle.innerHTML = choices(db.vehicles, current.vehicle);
   f.driver.innerHTML = choices(db.drivers, current.driver);
-  fillForm($('#form'), current);
+  f.opinionChoice.innerHTML = '<option value="">เลือกความเห็น</option>' + options([...db.opinions, OTHER]);
+  fillForm(form, current);
+  const listed = !current.opinion || db.opinions.includes(current.opinion);
+  f.opinionChoice.value = listed ? current.opinion : OTHER;
+  f.opinionOther.value = listed ? '' : current.opinion;
+  const [title, buttons] = NEXT[current.status] || [current.status, []];
   $('#title').textContent = 'คำขอเลขที่ ' + current.no;
+  $('#stepTitle').textContent = title;
+  $('#timeline').innerHTML = `<p>${esc(current.name)} · ${esc(current.department)} · ${esc(current.phone)}<br>ขอ${esc(current.vehicleType)}ไป ${esc(current.destination)}<br>${esc(when(current))}<br>ครู ${esc(current.teachers)} นักเรียน ${esc(current.students)} · ${esc(current.trip)}</p>`;
+  $('[data-for=trip]').hidden = !APPROVED.includes(current.status);
+  $('#actions').innerHTML = db.canEdit ? buttons.map(([label, status, kind]) => `<button type="button" class="${kind}" data-status="${esc(status)}">${esc(label)}</button>`).join('') : '';
+  $('#papers').innerHTML = `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('doc.html', current.no, current.docKey))}">เอกสาร บท.04</a>`
+    + (current.jobKey ? `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('job.html', current.no, current.jobKey))}">ใบสั่งงานคนขับ + QR</a>` : '')
+    + current.files.map((name, i) => `<button type="button" data-file="${i}">ไฟล์แนบ: ${esc(name)}</button>`).join('');
+  $('details').open = false;
+  $('details').hidden = !db.canEdit;
+  for (const el of f) if (el.type !== 'button') el.disabled = !db.canEdit;
+  changed();
   message('');
-  view(true);
+  view('detail');
   scrollTo(0, 0);
-};
+}
+
+// แสดงช่องที่เกี่ยวข้อง และเตือนเมื่อรถหรือคนขับซ้อนเวลา (ระบบหลังบ้านตรวจซ้ำอีกครั้งตอนบันทึก)
+function changed() {
+  const f = readForm($('#form'));
+  $('#otherBox').hidden = f.opinionChoice !== OTHER;
+  const clash = db.canEdit && db.requests.filter((x) => x.no !== current.no && !STOPPED.includes(x.status) && x.status !== DONE
+    && ((f.vehicle && x.vehicle === f.vehicle) || (f.driver && x.driver === f.driver))
+    && x.startDate + x.startTime < f.endDate + f.endTime && f.startDate + f.startTime < x.endDate + x.endTime);
+  $('#overlap').hidden = !clash || !clash.length;
+  if (clash) $('#overlap p').textContent = 'ซ้อนเวลากับ ' + clash.map((x) => x.no + ' (' + x.vehicle + ' · ' + x.driver + ' · ' + hours(x) + ')').join(', ');
+}
+
+async function save(status) {
+  const f = readForm($('#form'));
+  if (status) f.status = status;
+  f.opinion = f.opinionChoice === OTHER ? f.opinionOther : f.opinionChoice;
+  if (f.opinionChoice === OTHER && !f.opinion.trim()) throw new Error('กรุณาระบุความเห็นอื่น ๆ');
+  if (f.status === REJECTED && !f.staffNote.trim()) throw new Error('กรุณากรอกเหตุผลที่ไม่อนุมัติในช่องหมายเหตุ');
+  const no = current.no;
+  const res = await staffCall('staffSave', no, { ...f, updatedAt: current.updatedAt });
+  await load();
+  open(no);
+  message(res.unchanged ? 'ไม่มีข้อมูลที่เปลี่ยน' : 'บันทึกเลขที่ ' + no + ' แล้ว' + (res.mailed ? ' และแจ้งผู้ขอทางอีเมลแล้ว' : MAIL_FAILED), !res.mailed);
+}
+
+function download(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+for (const id of ['#list', '#calendar']) $(id).onclick = (e) => { const b = e.target.closest('[data-no]'); if (b) open(b.dataset.no); };
 $('#search').oninput = list;
 $('#filter').onchange = list;
-$('#back').onclick = () => { message(''); view(false); };
-$('#form').onsubmit = (e) => {
-  e.preventDefault();
-  busy(e.submitter, async () => {
-    const res = await staffCall('staffSave', current.no, { ...readForm(e.target), updatedAt: current.updatedAt });
+$('#back').onclick = () => { message(''); view('queue'); };
+$('nav').onclick = (e) => { if (e.target.dataset.tab) { message(''); view(e.target.dataset.tab); } };
+$('.month').onclick = (e) => { if (e.target.dataset.by) { month = moveMonth(month, Number(e.target.dataset.by)); calendar(); } };
+$('#form').oninput = changed;
+// ช่องที่กรอกไม่ครบอาจอยู่ในส่วนที่พับไว้ ต้องเปิดให้เห็น
+$('#form').addEventListener('invalid', () => { $('details').open = true; }, true);
+$('#form').onsubmit = (e) => { e.preventDefault(); busy(e.submitter, () => save()); };
+let armed = null;
+$('#actions').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  // ยกเลิกคำขอต้องกดสองครั้ง
+  if (b.dataset.status === CANCELLED && armed !== b) { armed = b; b.textContent = 'กดอีกครั้งเพื่อยืนยันยกเลิก'; return; }
+  if ($('#form').reportValidity()) busy(b, () => save(b.dataset.status));
+};
+$('#papers').onclick = (e) => {
+  const i = e.target.dataset.file;
+  if (i === undefined) return;
+  busy(e.target, async () => {
+    const f = await staffCall('staffFile', current.no, i);
+    download(f.name, new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], { type: f.type }));
+  });
+};
+
+// ---------- รายงาน ----------
+
+const fiscalYear = (date) => Number(date.slice(0, 4)) + 543 + (Number(date.slice(5, 7)) >= 10 ? 1 : 0);
+const distance = (r) => (r.mileageOut && r.mileageIn ? r.mileageIn - r.mileageOut : 0);
+const reportRows = () => {
+  const p = $('#period').value;
+  return db.requests.filter((r) => (p.length === 4 ? String(fiscalYear(r.startDate)) === p : r.startDate.startsWith(p)));
+};
+
+function report() {
+  const keep = $('#period').value || today().slice(0, 7);
+  const months = [...new Set([today().slice(0, 7), ...db.requests.map((r) => r.startDate.slice(0, 7))])].sort().reverse();
+  const years = [...new Set([today(), ...db.requests.map((r) => r.startDate)].map(fiscalYear))].sort().reverse();
+  $('#period').innerHTML = years.map((y) => `<option value="${y}">ปีงบประมาณ ${y}</option>`).join('') + months.map((m) => `<option value="${m}">${thaiMonth(m)}</option>`).join('');
+  $('#period').value = keep;
+  const rows = reportRows();
+  const trips = rows.filter((r) => APPROVED.includes(r.status));
+  const count = (list, trip) => list.filter((r) => r.trip === trip).length;
+  const km = (list) => list.reduce((sum, r) => sum + distance(r), 0).toLocaleString();
+  const table = (title, key, empty) => {
+    const names = [...new Set(trips.map((r) => r[key] || empty))].sort((a, b) => a.localeCompare(b, 'th'));
+    return `<div class="card"><h2>${title}</h2><div class="scroll"><table><tr><th></th><th>ไป-กลับ</th><th>พักค้าง</th><th>รวม</th><th>กม.</th></tr>`
+      + names.map((n) => { const l = trips.filter((r) => (r[key] || empty) === n); return `<tr><td>${esc(n)}</td><td>${count(l, 'ไป-กลับ')}</td><td>${count(l, 'พักค้าง')}</td><td>${l.length}</td><td>${km(l)}</td></tr>`; }).join('')
+      + '</table></div></div>';
+  };
+  $('#report').innerHTML = '<div class="kpis">' + [[trips.length, 'เที่ยวที่อนุมัติ'], [count(trips, 'ไป-กลับ'), 'ไป-กลับ'], [count(trips, 'พักค้าง'), 'พักค้าง'], [km(trips), 'กม. รวม'],
+    [rows.filter((r) => [HEAD, DEPUTY, DIRECTOR].includes(r.status)).length, 'รออนุมัติ'], [rows.filter((r) => r.status === REJECTED).length, 'ไม่อนุมัติ']]
+    .map(([n, label]) => `<div class="card"><b>${n}</b>${label}</div>`).join('') + '</div>'
+    + table('แยกตามรถ', 'vehicle', 'ไม่ได้ใช้รถโรงเรียน') + table('แยกตามพนักงานขับรถ', 'driver', 'ไม่มีคนขับ') + table('แยกตามสังกัด', 'department', '-');
+}
+$('#period').onchange = report;
+$('#csv').onclick = () => {
+  const columns = [['เลขที่', 'no'], ['สถานะ', 'status'], ['ผู้ขอ', 'name'], ['สังกัด', 'department'], ['ไปราชการที่', 'destination'], ['วันที่ออก', 'startDate'], ['เวลาออก', 'startTime'],
+    ['วันที่กลับ', 'endDate'], ['เวลากลับ', 'endTime'], ['รูปแบบ', 'trip'], ['ครู', 'teachers'], ['นักเรียน', 'students'], ['รถ', 'vehicle'], ['คนขับ', 'driver'], ['ไมล์ออก', 'mileageOut'], ['ไมล์กลับ', 'mileageIn']];
+  // ข้อความที่ขึ้นต้นด้วยเครื่องหมายสูตรต้องไม่ถูก Excel คำนวณ
+  const cell = (v) => '"' + (/^[=+\-@\t]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"';
+  const lines = [columns.map((c) => cell(c[0])), ...reportRows().map((r) => columns.map((c) => cell(r[c[1]])))];
+  download('รายงานใช้รถ ' + $('#period').value + '.csv', new Blob(['\ufeff' + lines.map((l) => l.join(',')).join('\r\n')], { type: 'text/csv' }));
+};
+
+// ---------- ข้อมูลหลัก ----------
+
+const IN_USE = ['ใช้', 'ปิด'];
+// คอลัมน์: [หัว, ตัวเลือก | 'signature' | undefined = ช่องพิมพ์]
+const EDITORS = {
+  vehicles: ['รถ', [['ทะเบียน'], ['ประเภท', VEHICLE_TYPES], ['ใช้งาน', IN_USE]]],
+  drivers: ['พนักงานขับรถ', [['ชื่อ-สกุล'], ['ใช้งาน', IN_USE]]],
+  approvers: ['ผู้อนุมัติ', [['ขั้น', ['หัวหน้างานยานพาหนะ', 'รองผู้อำนวยการ', 'ผู้อำนวยการ']], ['ชื่อ-สกุล'], ['ตำแหน่งในเอกสาร'], ['ใช้งาน', IN_USE], ['ลายเซ็น', 'signature']]],
+  staff: ['เจ้าหน้าที่ที่เข้าหน้านี้ได้', [['อีเมล'], ['ชื่อ'], ['สิทธิ์', ['แก้ไข', 'ดูอย่างเดียว']]]],
+};
+
+function rowHtml(columns, row) {
+  return '<div class="card grid row-edit">' + columns.map(([label, kind], i) => {
+    const v = row[i] || '';
+    if (kind === 'signature') return `<div><b>${label}</b><input type="hidden" data-col value="${esc(v)}">${v ? `<img class="sign" src="${esc(v)}" alt="ลายเซ็น">` : ''}<input type="file" accept="image/png,image/jpeg" aria-label="เลือกรูปลายเซ็น"></div>`;
+    return `<label>${label}${kind ? `<select data-col>${options(kind)}</select>` : `<input data-col value="${esc(v)}">`}</label>`;
+  }).join('') + '<div><button type="button" data-remove>ลบแถว</button></div></div>';
+}
+
+function addRow(key, row) {
+  const box = $(`[data-table=${key}] .rows`);
+  box.insertAdjacentHTML('beforeend', rowHtml(EDITORS[key][1], row));
+  box.lastElementChild.querySelectorAll('select[data-col]').forEach((s) => {
+    const i = [...s.closest('.row-edit').querySelectorAll('[data-col]')].indexOf(s);
+    if (row[i]) s.value = row[i];
+  });
+}
+
+function tables() {
+  $('#editors').innerHTML = Object.keys(EDITORS).map((key) => `<div data-table="${key}"><h2>${EDITORS[key][0]}</h2><div class="rows"></div>
+    <div class="row"><button type="button" data-add>+ เพิ่ม</button><button type="button" class="primary" data-save>บันทึก${EDITORS[key][0]}</button></div></div>`).join('');
+  for (const key of Object.keys(EDITORS)) db.tables[key].forEach((row) => addRow(key, row));
+}
+
+$('#editors').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const key = b.closest('[data-table]').dataset.table;
+  if ('add' in b.dataset) return addRow(key, []);
+  if ('remove' in b.dataset) return b.closest('.row-edit').remove();
+  busy(b, async () => {
+    const rows = [...b.closest('[data-table]').querySelectorAll('.row-edit')].map((r) => [...r.querySelectorAll('[data-col]')].map((x) => x.value));
+    await staffCall('staffSaveTable', key, db.tables[key], rows);
     await load();
-    message(res.unchanged ? 'ไม่มีข้อมูลที่เปลี่ยน' : 'บันทึกเลขที่ ' + current.no + ' แล้ว' + (res.mailed ? ' และแจ้งผู้ขอทางอีเมลแล้ว' : MAIL_FAILED), !res.mailed);
+    message('บันทึก' + EDITORS[key][0] + 'แล้ว');
+  });
+};
+$('#editors').onchange = (e) => {
+  if (e.target.type !== 'file' || !e.target.files[0]) return;
+  busy(e.target, async () => {
+    const box = e.target.parentNode;
+    let width = 400, url;
+    // ช่องในชีตเก็บข้อความได้จำกัด ย่อจนพอดี
+    do { url = (await shrink(e.target.files[0], width, width / 2)).toDataURL('image/png'); width *= 0.8; } while (url.length > 45000);
+    box.querySelector('[data-col]').value = url;
+    if (!box.querySelector('img')) box.querySelector('[data-col]').insertAdjacentHTML('afterend', '<img class="sign" alt="ลายเซ็น">');
+    box.querySelector('img').src = url;
   });
 };
 
@@ -101,6 +315,8 @@ async function start() {
   $('#who').textContent = session.email;
   $('#signout').hidden = false;
   await load();
+  $('nav').hidden = false;
+  view(page === 'detail' ? 'queue' : page);
 }
 
 if (session) start().catch((e) => message(e.message, true)); else signedOut();

@@ -4,6 +4,7 @@ const { createApp, booking, Book } = require('./gas');
 
 const ME = 'teacher@bp-school.ac.th';
 const OWNER = 'owner@bp-school.ac.th';
+const ASSIGNED = { opinion: 'ทั้งรับและส่ง', vehicle: 'รถตู้ กก 1', driver: 'คนขับ ก' };
 const mine = (app) => app.run('getMyRequests', ME);
 function submitted(opts) {
   const app = createApp(opts);
@@ -117,7 +118,7 @@ test('คำสั่งเจ้าหน้าที่ใช้ไม่ไ�
 test('ลบชื่อออกจากชีตเจ้าหน้าที่ แล้วใช้ต่อไม่ได้ทันที', () => {
   const app = createApp();
   const token = app.signIn();
-  app.sheet('เจ้าหน้าที่').rows[1] = ['new@bp-school.ac.th', ''];
+  app.sheet('เจ้าหน้าที่').rows[1] = ['new@bp-school.ac.th', '', ''];
   assert.throws(() => app.run('staffLoad', token), { signIn: true });
 });
 
@@ -154,13 +155,13 @@ test('เจ้าหน้าที่แก้ไข: บันทึก แ�
   const r = app.run('staffLoad', token).requests[0];
   app.mail.length = 0;
   app.now += 60000;
-  app.run('staffSave', token, r.no, { ...r, status: 'รอรองผู้อำนวยการ', vehicle: 'รถตู้ กก 1', endTime: '17:00' });
+  app.run('staffSave', token, r.no, { ...r, ...ASSIGNED, status: 'รอรองผู้อำนวยการ', endTime: '17:00' });
   assert.deepEqual(app.mail.map((m) => m.to), [ME]);
   assert.match(app.mail[0].subject, /รอรองผู้อำนวยการ/);
   assert.match(app.mail[0].body, /16:00 → 17:00/);
   assert.equal(app.sheet('ประวัติ').rows.at(-1)[2], OWNER);
   assert.equal(mine(app)[0].endTime, '17:00');
-  assert.throws(() => app.run('staffSave', token, r.no, { ...r, status: 'ไม่อนุมัติ' }), /ระหว่างที่ท่านเปิด/);
+  assert.throws(() => app.run('staffSave', token, r.no, { ...r, status: 'ไม่อนุมัติ', staffNote: 'x' }), /ระหว่างที่ท่านเปิด/);
 });
 
 test('ไทม์ไลน์: บอกขั้นที่ผ่าน ขั้นที่รอ และวันที่ของแต่ละขั้น', () => {
@@ -170,7 +171,7 @@ test('ไทม์ไลน์: บอกขั้นที่ผ่าน ข�
   const set = (status) => {
     app.now += 86400000;
     token = app.signIn();
-    app.run('staffSave', token, '001/2570', { ...app.run('staffLoad', token).requests[0], status });
+    app.save(token, '001/2570', { ...ASSIGNED, staffNote: 'เหตุผล', status });
   };
   const day = (n) => new Date(app.now + 7 * 3600000 - n * 86400000).toISOString().slice(5, 10);
 
@@ -189,4 +190,161 @@ test('ไทม์ไลน์: บอกขั้นที่ผ่าน ข�
   assert.equal(show()[4], 'stop:ยกเลิก@' + day(0));
   set('เสร็จสิ้น');
   assert.deepEqual(show().slice(3), ['done:อนุมัติแล้ว@' + day(3), 'done:เดินทางแล้ว@' + day(0), 'done:เสร็จสิ้น@' + day(0)]);
+});
+
+const PDF = Buffer.from('%PDF-1.7 test').toString('base64');
+const SIGN = 'data:image/png;base64,iVBORw0KGgoAAA==';
+const link = (text, page) => { const m = text.match(new RegExp(page + '#no=([^&]+)&k=([\\w-]+)')); return [decodeURIComponent(m[1]), m[2]]; };
+/** คำขอที่อนุมัติครบ */
+function approved(app = submitted()) {
+  app.now += 61000; // พ้นช่วงห้ามขอรหัสซ้ำ
+  const token = app.signIn();
+  app.save(token, '001/2570', { ...ASSIGNED, status: 'อนุมัติแล้ว รอเดินทาง' });
+  const r = app.run('staffLoad', token).requests.find((x) => x.no === '001/2570');
+  return { app, token, r };
+}
+
+test('โหลดไฟล์ .gs ลำดับไหนก็ทำงานได้', () => {
+  assert.equal(createApp({ reverse: true }).run('submitRequest', booking()).no, '001/2570');
+});
+
+test('ไฟล์แนบ: เก็บเฉพาะชนิดที่อนุญาต และเจ้าหน้าที่เท่านั้นที่เปิดได้', () => {
+  const app = createApp();
+  app.run('submitRequest', booking({ files: [{ name: 'บันทึก.exe', data: PDF }] }));
+  const token = app.signIn();
+  assert.deepEqual(app.run('staffLoad', token).requests[0].files, ['บันทึก.pdf']);
+  assert.deepEqual(app.run('staffFile', token, '001/2570', 0), { name: 'บันทึก.pdf', type: 'application/pdf', data: PDF });
+  assert.throws(() => app.run('staffFile', 'x', '001/2570', 0), { signIn: true });
+  assert.throws(() => app.run('staffFile', token, '001/2570', 1), /ไม่พบไฟล์/);
+  assert.equal(JSON.stringify(mine(app)).includes('บันทึก'), false);
+  for (const files of [[{ name: 'a.pdf', data: Buffer.from('<html>').toString('base64') }], Array(4).fill({ name: 'a', data: PDF }),
+    [{ name: 'a', data: 'JVBERi0' + 'A'.repeat(7e6) }]]) {
+    assert.throws(() => app.run('submitRequest', booking({ files })), /แนบ/);
+  }
+});
+
+test('ส่งคำขอได้ไม่เกิน 10 รายการต่อวัน และไฟล์ของคำขอที่ไม่สำเร็จถูกลบ', () => {
+  const app = createApp();
+  for (let i = 0; i < 10; i++) app.run('submitRequest', booking());
+  assert.throws(() => app.run('submitRequest', booking({ files: [{ name: 'a', data: PDF }] })), /ครบ 10/);
+  assert.deepEqual(app.files, {});
+  assert.equal(app.run('submitRequest', booking({ email: 'other@bp-school.ac.th' })).no, '011/2570');
+});
+
+test('ตารางรถสาธารณะมีแค่รถและเวลา', () => {
+  const { app } = approved();
+  app.run('submitRequest', booking({ startDate: '2026-12-31', endDate: '2027-01-02' }));
+  const dec = app.run('getCalendar', '2026-12');
+  assert.deepEqual(dec.map((r) => [r.vehicle, r.approved]), [['รถตู้ กก 1', true], ['รถตู้', false]]);
+  assert.deepEqual(Object.keys(dec[0]).sort(), ['approved', 'endDate', 'endTime', 'startDate', 'startTime', 'vehicle']);
+  assert.equal(app.run('getCalendar', '2027-01').length, 1);
+  assert.equal(app.run('getCalendar', '2027-02').length, 0);
+});
+
+test('จัดรถ: ต้องมีความเห็น รถ และคนขับ และเตือนเมื่อซ้อนเวลา', () => {
+  const app = submitted();
+  app.run('submitRequest', booking({ startTime: '15:00', endTime: '18:00' }));
+  app.run('submitRequest', booking({ startTime: '16:00', endTime: '18:00' }));
+  const token = app.signIn();
+  const go = { status: 'รอรองผู้อำนวยการ' };
+  assert.throws(() => app.save(token, '001/2570', go), /ความเห็น/);
+  assert.throws(() => app.save(token, '001/2570', { ...go, opinion: 'ทั้งรับและส่ง' }), /เลือกรถ/);
+  assert.throws(() => app.save(token, '001/2570', { ...go, ...ASSIGNED, driver: '' }), /พนักงานขับรถ/);
+  app.save(token, '001/2570', { ...go, ...ASSIGNED });
+  assert.throws(() => app.save(token, '002/2570', { ...go, ...ASSIGNED, vehicle: 'รถอื่น' }), /ซ้อนเวลากับคำขอเลขที่ 001/);
+  app.save(token, '002/2570', { ...go, ...ASSIGNED, allowOverlap: 'yes' });
+  app.save(token, '002/2570', { status: 'รอผู้อำนวยการ' }); // ยืนยันแล้ว ขั้นต่อไปไม่ต้องยืนยันซ้ำ
+  app.save(token, '003/2570', { ...go, opinion: 'รถโรงเรียนไม่ว่าง ให้ไปรถรับจ้างตามระเบียบ' });
+  assert.throws(() => app.save(token, '003/2570', { status: 'ไม่อนุมัติ' }), /เหตุผล/);
+});
+
+test('เอกสาร บท.04: เปิดด้วยลิงก์ในอีเมลเท่านั้น และผู้ลงนามไม่เปลี่ยนตามผู้บริหารคนใหม่', () => {
+  const app = createApp();
+  app.run('submitRequest', booking({ signature: SIGN }));
+  const token = app.signIn();
+  const people = (name) => [['หัวหน้างานยานพาหนะ', 'หัวหน้า', 'หัวหน้างาน', 'ใช้', ''], ['รองผู้อำนวยการ', 'รอง', 'รอง ผอ.', 'ใช้', ''], ...name];
+  app.run('staffSaveTable', token, 'approvers', [], people([['ผู้อำนวยการ', 'ผอ.เก่า', 'ผู้อำนวยการโรงเรียน', 'ใช้', SIGN]]));
+  approved(app);
+  const [no, key] = link(app.mail.at(-1).body, 'doc.html');
+  assert.throws(() => app.run('getDocument', no, 'x'), /ลิงก์นี้ใช้ไม่ได้/);
+  assert.throws(() => app.run('getDocument', '002/2570', key), /ลิงก์นี้ใช้ไม่ได้/);
+  const seen = app.run('staffLoad', token).tables.approvers;
+  app.run('staffSaveTable', token, 'approvers', seen, people([['ผู้อำนวยการ', 'ผอ.เก่า', 'ผู้อำนวยการโรงเรียน', 'ปิด', SIGN], ['ผู้อำนวยการ', 'ผอ.ใหม่', 'ผู้อำนวยการโรงเรียน', 'ใช้', '']]));
+  const doc = app.run('getDocument', no, key);
+  assert.equal(doc.signature, SIGN);
+  assert.equal(doc.approved, true);
+  assert.deepEqual(doc.decisions.map((d) => [d.name, d.result, d.date]), [['หัวหน้า', 'yes', '2026-12-24'], ['รอง', 'yes', '2026-12-24'], ['ผอ.เก่า', 'yes', '2026-12-24']]);
+  assert.equal(doc.decisions[2].signature, SIGN);
+});
+
+test('เอกสารของคำขอที่ไม่อนุมัติ แสดงขั้นที่ไม่อนุญาต', () => {
+  const app = submitted();
+  const token = app.signIn();
+  app.save(token, '001/2570', { ...ASSIGNED, status: 'รอรองผู้อำนวยการ' });
+  app.save(token, '001/2570', { status: 'ไม่อนุมัติ', staffNote: 'ติดกิจกรรม' });
+  const r = app.run('staffLoad', token).requests[0];
+  assert.deepEqual(app.run('getDocument', r.no, r.docKey).decisions.map((d) => d.result), ['yes', 'no', '']);
+});
+
+test('ขอเอกสารซ้ำ: ส่งเข้าอีเมลของคำขอเท่านั้น', () => {
+  const app = submitted();
+  assert.throws(() => app.run('mailMyDocument', ME, '001/2570'), /อนุมัติครบ/);
+  approved(app);
+  app.mail.length = 0;
+  assert.throws(() => app.run('mailMyDocument', 'other@bp-school.ac.th', '001/2570'), /อนุมัติครบ/);
+  assert.equal(app.run('mailMyDocument', ME, '001/2570'), undefined);
+  assert.deepEqual(app.mail.map((m) => m.to), [ME]);
+  assert.throws(() => app.run('mailMyDocument', ME, '001/2570'), /10 นาที/);
+});
+
+test('คนขับ: รับงาน เริ่ม ปิดงาน ตามลำดับ และแจ้งผู้ขอทุกขั้น', () => {
+  const { app, r } = approved();
+  const report = (stage, input) => app.run('reportJob', r.no, r.jobKey, stage, input);
+  app.mail.length = 0;
+  assert.throws(() => app.run('reportJob', r.no, r.docKey, 'accept'), /ลิงก์นี้ใช้ไม่ได้/);
+  assert.throws(() => report('start', { mileage: '100' }), /สถานะงานเปลี่ยน/);
+  assert.equal(report('accept').stage, 'start');
+  assert.throws(() => report('start', { mileage: '' }), /เลขไมล์/);
+  assert.equal(report('start', { mileage: '1,000' }).stage, 'finish');
+  assert.throws(() => report('finish', { mileage: '999' }), /ไม่น้อยกว่า/);
+  assert.equal(report('finish', { mileage: '1050', note: 'เติมน้ำมัน' }).stage, 'done');
+  assert.deepEqual(app.mail.map((m) => m.to), [ME, ME, ME, OWNER]);
+  assert.match(app.mail[3].body, /50 กม/);
+  assert.equal(mine(app)[0].status, 'เสร็จสิ้น');
+  assert.equal(app.sheet('ประวัติ').rows.at(-1)[2], 'คนขับ: คนขับ ก');
+});
+
+test('เปลี่ยนคนขับแล้ว QR ใบเดิมใช้ไม่ได้', () => {
+  const { app, token, r } = approved();
+  app.save(token, r.no, { driver: 'คนขับ ข' });
+  assert.throws(() => app.run('getJob', r.no, r.jobKey), /ลิงก์นี้ใช้ไม่ได้/);
+});
+
+test('สิทธิ์ดูอย่างเดียว: ดูได้ แต่แก้ไม่ได้ และไม่ได้ลิงก์คนขับ', () => {
+  const { app, token } = approved();
+  const seen = app.run('staffLoad', token).tables.staff;
+  app.run('staffSaveTable', token, 'staff', seen, [...seen, ['Boss@bp-school.ac.th', 'ผู้บริหาร', 'ดูอย่างเดียว']]);
+  const boss = app.signIn('boss@bp-school.ac.th');
+  const db = app.run('staffLoad', boss);
+  assert.equal(db.canEdit, false);
+  assert.equal(db.tables, null);
+  assert.equal(db.requests[0].jobKey, '');
+  assert.throws(() => app.save(boss, '001/2570', { staffNote: 'x' }), /ดูได้อย่างเดียว/);
+  assert.throws(() => app.run('staffSaveTable', boss, 'staff', [], []), /ดูได้อย่างเดียว/);
+  app.mail.length = 0;
+  app.run('submitRequest', booking());
+  assert.equal(app.mail[1].to, OWNER);
+});
+
+test('แก้ข้อมูลหลัก: ลบแถวได้ กันซ้ำ กันทับ และลดสิทธิ์ตัวเองไม่ได้', () => {
+  const app = createApp();
+  const token = app.signIn();
+  const save = (key, seen, rows) => app.run('staffSaveTable', token, key, seen, rows)[key];
+  const two = save('vehicles', [], [['กก 1', 'รถตู้', 'ใช้'], ['กก 2', 'รถตู้', 'ปิด']]);
+  assert.deepEqual(app.run('staffLoad', token).vehicles, ['รถตู้ กก 1']);
+  assert.throws(() => save('vehicles', [], []), /ถูกแก้ระหว่าง/);
+  assert.throws(() => save('vehicles', two, [two[0], two[0]]), /ซ้ำ/);
+  assert.deepEqual(save('vehicles', two, [two[1]]), [two[1]]);
+  assert.throws(() => save('staff', app.run('staffLoad', token).tables.staff, [[OWNER, '', 'ดูอย่างเดียว']]), /ตัวเอง/);
+  assert.throws(() => save('requests', [], []), /ไม่ถูกต้อง/);
 });

@@ -32,10 +32,15 @@ async function busy(button, work) {
 
 const MAIL_FAILED = '\nแต่ส่งอีเมลแจ้งไม่สำเร็จ กรุณาติดต่อเจ้าหน้าที่';
 
-function thaiDate(iso) {
+const MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const MONTHS_SHORT = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function thaiDate(iso, months = MONTHS_SHORT) {
   const [y, m, d] = iso.split('-').map(Number);
-  return d + ' ' + ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][m - 1] + ' ' + (y + 543);
+  return d + ' ' + months[m - 1] + ' ' + (y + 543);
 }
+const thaiMonth = (month) => MONTHS[month.slice(5) - 1] + ' ' + (Number(month.slice(0, 4)) + 543);
+// วันที่ตามเวลาไทยเสมอ ไม่ขึ้นกับการตั้งค่าเครื่อง
+const today = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 const when = (r) => thaiDate(r.startDate) + ' ' + r.startTime + ' น. ถึง ' + thaiDate(r.endDate) + ' ' + r.endTime + ' น.';
 const options = (list) => list.map((x) => '<option>' + esc(x) + '</option>').join('');
 
@@ -66,4 +71,49 @@ const tripFields = () => `
 const readForm = (form) => Object.fromEntries(new FormData(form));
 function fillForm(form, values) {
   for (const el of form.elements) if (el.name && values[el.name] !== undefined) el.value = values[el.name];
+}
+
+// ลิงก์เอกสารและใบสั่งงานเก็บเลขที่กับรหัสไว้หลัง # ซึ่งเบราว์เซอร์ไม่ส่งไปที่เซิร์ฟเวอร์ของเว็บ
+const linkParams = () => new URLSearchParams(location.hash.slice(1));
+const pageLink = (page, no, key) => new URL(page + '#no=' + encodeURIComponent(no) + '&k=' + key, location.href).href;
+
+function moveMonth(month, by) {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
+}
+
+/** ปฏิทินรายเดือน events: { startDate, endDate, startTime, approved, label, no? } จอเล็กจะแสดงเฉพาะวันที่มีรายการ */
+function calendarHtml(month, events) {
+  const [y, m] = month.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let html = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'].map((d) => `<b class="dow">${d}</b>`).join('') + '<i></i>'.repeat(first);
+  for (let d = 1; d <= days; d++) {
+    const date = month + '-' + String(d).padStart(2, '0');
+    const list = events.filter((e) => e.startDate <= date && e.endDate >= date).sort((a, b) => (a.startTime < b.startTime ? -1 : 1));
+    html += `<div class="day${list.length ? '' : ' empty'}${date === today() ? ' today' : ''}"><span class="date">${d}<span> ${MONTHS_SHORT[m - 1]}</span></span>`
+      + list.map((e) => `<${e.no ? 'button data-no="' + esc(e.no) + '"' : 'div'} class="chip${e.approved ? '' : ' wait'}">${esc(e.label)}</${e.no ? 'button' : 'div'}>`).join('') + '</div>';
+  }
+  return `<div class="cal">${html}</div>${events.length ? '' : '<p class="mut">ไม่มีรายการในเดือนนี้</p>'}
+    <p class="legend"><span class="chip">อนุมัติแล้ว</span> <span class="chip wait">รออนุมัติ</span></p>`;
+}
+const hours = (e) => (e.startDate === e.endDate ? e.startTime + '-' + e.endTime : thaiDate(e.startDate).slice(0, -5) + ' ' + e.startTime + ' ถึง ' + thaiDate(e.endDate).slice(0, -5) + ' ' + e.endTime);
+
+const readAsDataUrl = (file) => new Promise((ok, fail) => {
+  const reader = new FileReader();
+  reader.onload = () => ok(reader.result);
+  reader.onerror = () => fail(new Error('อ่านไฟล์ไม่ได้ กรุณาเลือกใหม่'));
+  reader.readAsDataURL(file);
+});
+
+/** ย่อรูปลงในกรอบ width x height คืน canvas */
+async function shrink(file, width, height) {
+  let image;
+  try { image = await createImageBitmap(file); } catch (e) { throw new Error('เปิดรูปนี้ไม่ได้ กรุณาใช้ไฟล์ JPG หรือ PNG'); }
+  const k = Math.min(1, width / image.width, height / image.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * k));
+  canvas.height = Math.max(1, Math.round(image.height * k));
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }

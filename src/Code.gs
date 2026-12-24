@@ -1,16 +1,20 @@
 // ระบบหลังบ้าน: หน้าเว็บอยู่บน GitHub Pages (โฟลเดอร์ docs/) และเรียกเข้ามาทาง doPost
 //
 // ลิงก์นี้เปิดสาธารณะ ใครก็เรียกได้ ทุกคำสั่งจึงต้องตรวจข้อมูลและสิทธิ์เอง
-// ผู้ขอไม่มีคำสั่งแก้ไขหรือยกเลิก คำสั่ง staff* ที่อ่านหรือแก้ข้อมูลต้องมี token ของเจ้าหน้าที่
+// ผู้ขอไม่มีคำสั่งแก้ไขหรือยกเลิก คำสั่ง getDocument/getJob/reportJob ต้องมีรหัสจากลิงก์ คำสั่ง staff* ที่อ่านหรือแก้ข้อมูลต้องมี token ของเจ้าหน้าที่
 
-const ACTIONS = {
-  submitRequest: submitRequest_,
-  getMyRequests: getMyRequests_,
-  staffRequestCode: staffRequestCode_,
-  staffVerifyCode: staffVerifyCode_,
-  staffLoad: staffLoad_,
-  staffSave: staffSave_,
-};
+// เป็นฟังก์ชันเพราะ Apps Script โหลดไฟล์ทีละไฟล์ ค่าที่อ้างถึงไฟล์อื่นจึงต้องอ่านตอนใช้งาน
+function actions_() {
+  return {
+    // ทุกคน
+    submitRequest: submitRequest_, getMyRequests: getMyRequests_, mailMyDocument: mailMyDocument_, getCalendar: getCalendar_,
+    // ผู้ที่มีลิงก์ลับของเอกสารหรือใบสั่งงาน
+    getDocument: getDocument_, getJob: getJob_, reportJob: reportJob_,
+    // เจ้าหน้าที่
+    staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
+    staffLoad: staffLoad_, staffSave: staffSave_, staffFile: staffFile_, staffSaveTable: staffSaveTable_,
+  };
+}
 
 function doGet() { return ContentService.createTextOutput('ระบบขอใช้รถโรงเรียน: ' + SITE_URL); }
 
@@ -18,8 +22,9 @@ function doPost(e) {
   let out;
   try {
     const call = JSON.parse(e.postData.contents);
-    if (!Object.prototype.hasOwnProperty.call(ACTIONS, call.action)) throw userError_('ไม่รู้จักคำสั่งนี้');
-    out = { data: ACTIONS[call.action].apply(null, call.args) };
+    const actions = actions_();
+    if (!Object.prototype.hasOwnProperty.call(actions, call.action)) throw userError_('ไม่รู้จักคำสั่งนี้');
+    out = { data: actions[call.action].apply(null, call.args) };
   } catch (err) {
     if (!err.forUser) console.error(err.stack || err);
     out = { error: err.forUser ? err.message : 'ระบบขัดข้อง กรุณาลองใหม่หรือติดต่อเจ้าหน้าที่', signIn: !!err.signIn };
@@ -32,17 +37,32 @@ function userError_(message) { return Object.assign(new Error(message), { forUse
 
 // ---------- ผู้ขอ ----------
 
+const DAILY_LIMIT = 10;
+
 function submitRequest_(input) {
   const r = Object.assign(validateIdentity_(input), validateTrip_(input));
   if (r.startDate < now_().slice(0, 10)) throw userError_('วันที่ออกต้องไม่ใช่วันที่ผ่านมาแล้ว');
   if (input.policy !== true) throw userError_('กรุณายอมรับระเบียบการใช้รถโรงเรียน');
-  withLock_(() => {
-    r.no = nextNumber_();
-    r.createdAt = r.updatedAt = now_();
-    r.status = STATUS.HEAD;
-    saveRequest_(r);
-    logHistory_(r.no, r.email, 'ส่งคำขอ', 'ยอมรับระเบียบการใช้รถแล้ว');
-  });
+  const signature = checkSignature_(input.signature);
+  const files = storeFiles_(input.files);
+  try {
+    withLock_(() => {
+      const today = now_().slice(0, 10);
+      if (allRequests_().filter((x) => x.email === r.email && x.createdAt.slice(0, 10) === today).length >= DAILY_LIMIT) {
+        throw userError_('อีเมลนี้ส่งคำขอครบ ' + DAILY_LIMIT + ' รายการของวันนี้แล้ว กรุณาติดต่อเจ้าหน้าที่');
+      }
+      r.no = nextNumber_();
+      r.createdAt = r.updatedAt = now_();
+      r.status = STATUS.HEAD;
+      r.files = files.length ? JSON.stringify(files.map((f) => ({ id: f.file.getId(), name: f.name }))) : '';
+      saveRequest_(r);
+      if (signature) appendRow_('signatures', [r.no, signature]);
+      logHistory_(r.no, r.email, 'ส่งคำขอ', 'ยอมรับระเบียบการใช้รถแล้ว');
+    });
+  } catch (e) {
+    files.forEach((f) => f.file.setTrashed(true));
+    throw e;
+  }
   const mailed = mailRequester_(r, 'ได้รับคำขอใช้รถ', 'ได้รับคำขอใช้รถของท่านแล้ว');
   mailStaff_(r, 'คำขอใช้รถใหม่', 'มีคำขอใหม่จาก ' + r.name);
   return { no: r.no, mailed: mailed };
@@ -62,10 +82,6 @@ function getMyRequests_(email) {
 }
 
 const STEPS = ['ส่งคำขอ', 'หัวหน้างาน', 'รอง ผอ.', 'ผอ.', 'เดินทาง', 'ปิดงาน'];
-// จำนวนขั้นที่ผ่านแล้วของแต่ละสถานะ
-const STEPS_DONE = {
-  [STATUS.HEAD]: 1, [STATUS.DEPUTY]: 2, [STATUS.DIRECTOR]: 3, [STATUS.APPROVED]: 4, [STATUS.TRAVELLING]: 4, [STATUS.DONE]: 6,
-};
 
 /** ไทม์ไลน์ของคำขอ วันที่ผ่านแต่ละขั้นและขั้นที่ไม่อนุมัติ/ยกเลิก อ่านจากชีตประวัติ */
 function steps_(r, history) {
@@ -95,6 +111,28 @@ function steps_(r, history) {
   });
 }
 
+/** ส่งลิงก์เอกสารไปที่อีเมลของคำขอเท่านั้น ไม่ส่งกลับหน้าเว็บ เพราะผู้เรียกอาจไม่ใช่เจ้าของอีเมล */
+function mailMyDocument_(email, no) {
+  const mine = checkEmail_(email);
+  const r = findRequest_(String(no));
+  if (r.email !== mine || STEPS_DONE[r.status] < 4 || !STEPS_DONE[r.status]) throw userError_('เอกสารจะพร้อมเมื่อคำขออนุมัติครบแล้ว');
+  const cache = CacheService.getScriptCache();
+  if (cache.get('doc-' + r.no)) throw userError_('เพิ่งส่งเอกสารไปแล้ว กรุณารอ 10 นาทีก่อนขออีกครั้ง');
+  if (!mailRequester_(r, 'เอกสาร บท.04', 'เอกสารขอใช้รถของท่าน')) throw userError_('ส่งอีเมลไม่สำเร็จ กรุณาติดต่อเจ้าหน้าที่');
+  cache.put('doc-' + r.no, '1', 600);
+}
+
+/** ตารางรถที่ใครก็เปิดได้ จึงมีแค่รถและเวลา ไม่มีชื่อ สถานที่ หรือคนขับ */
+function getCalendar_(month) {
+  if (!/^\d{4}-\d\d$/.test(month)) throw userError_('กรุณาระบุเดือน');
+  return allRequests_()
+    .filter((r) => STEPS_DONE[r.status] && r.startDate.slice(0, 7) <= month && r.endDate.slice(0, 7) >= month)
+    .map((r) => ({
+      startDate: r.startDate, startTime: r.startTime, endDate: r.endDate, endTime: r.endTime,
+      vehicle: r.vehicle || r.vehicleType, approved: STEPS_DONE[r.status] >= 4,
+    }));
+}
+
 // ---------- เข้าส่วนเจ้าหน้าที่ด้วยรหัสทางอีเมล ----------
 
 const CODE_MINUTES = 10;
@@ -102,6 +140,7 @@ const CODE_TRIES = 5;
 const SESSION_HOURS = 12;
 
 function staff_() { return readRows_('staff').map((x) => x[0].toLowerCase()).filter(String); }
+function editors_() { return readRows_('staff').filter((x) => x[0] && x[2] !== VIEWER).map((x) => x[0].toLowerCase()); }
 
 /** ตอบเหมือนกันไม่ว่าอีเมลจะอยู่ในรายชื่อหรือไม่ เพื่อไม่ให้ใช้ค้นหาว่าใครเป็นเจ้าหน้าที่ */
 function staffRequestCode_(value) {
@@ -143,44 +182,80 @@ function sign_(text) {
 }
 
 /** คืนอีเมลเจ้าหน้าที่ ตรวจรายชื่อทุกครั้ง ลบชื่อออกจากชีตแล้วใช้ต่อไม่ได้ทันที */
-function requireStaff_(token) {
+function requireStaff_(token, toEdit) {
   const [email, expires, signature] = String(token).split('|');
   if (!signature || !(Number(expires) > Date.now()) || sign_(email + '|' + expires) !== signature || staff_().indexOf(email) < 0) {
     throw Object.assign(userError_('กรุณาเข้าส่วนเจ้าหน้าที่อีกครั้ง'), { signIn: true });
   }
+  if (toEdit && editors_().indexOf(email) < 0) throw userError_('บัญชีนี้ดูได้อย่างเดียว');
   return email;
 }
 
 // ---------- เจ้าหน้าที่ ----------
 
 function staffLoad_(token) {
-  requireStaff_(token);
+  const canEdit = editors_().indexOf(requireStaff_(token)) >= 0;
+  const inUse = (key, column) => readRows_(key).filter((x) => x[0] && x[column] !== INACTIVE);
   return {
-    requests: allRequests_().reverse(),
+    canEdit: canEdit,
+    requests: allRequests_().reverse().map((r) => Object.assign({}, r, {
+      files: files_(r).map((f) => f.name),
+      docKey: docKey_(r),
+      // คนที่ดูได้อย่างเดียวต้องไม่ได้ลิงก์คนขับ เพราะลิงก์นั้นเปลี่ยนสถานะได้
+      jobKey: canEdit && r.driver && STEPS_DONE[r.status] >= 4 ? jobKey_(r) : '',
+    })),
     statuses: STATUSES,
-    vehicles: readRows_('vehicles').filter((x) => x[0]).map((x) => (x[1] + ' ' + x[0]).trim()),
-    drivers: readRows_('drivers').map((x) => x[0]).filter(String),
+    opinions: OPINIONS,
+    vehicles: inUse('vehicles', 2).map((x) => (x[1] + ' ' + x[0]).trim()),
+    drivers: inUse('drivers', 1).map((x) => x[0]),
+    tables: canEdit ? tables_() : null,
   };
 }
 
 function staffSave_(token, no, input) {
-  const who = requireStaff_(token);
+  const who = requireStaff_(token, true);
   const next = Object.assign(validateIdentity_(input), validateTrip_(input), {
     status: oneOf_(input.status, STATUSES, LABEL.status),
     vehicle: text_(input.vehicle, LABEL.vehicle, 100),
     driver: text_(input.driver, LABEL.driver, 100),
     staffNote: text_(input.staffNote, LABEL.staffNote, 500),
+    opinion: text_(input.opinion, LABEL.opinion, 300),
+    mileageOut: mileage_(input.mileageOut, LABEL.mileageOut),
+    mileageIn: mileage_(input.mileageIn, LABEL.mileageIn),
+    driverNote: text_(input.driverNote, LABEL.driverNote, 500),
   });
+  checkMileage_(next);
+  if (next.status === STATUS.REJECTED && !next.staffNote) throw userError_('กรุณากรอกเหตุผลที่ไม่อนุมัติในช่องหมายเหตุ');
+  if (STEPS_DONE[next.status] >= 2) {
+    if (!next.opinion) throw userError_('กรุณาเลือกความเห็นหัวหน้างานยานพาหนะ');
+    const needs = OPINIONS.indexOf(next.opinion); // 0-1 ใช้ทั้งรถและคนขับ, 2 ใช้รถอย่างเดียว
+    if (needs >= 0 && needs <= 2 && !next.vehicle) throw userError_('กรุณาเลือกรถ');
+    if (needs >= 0 && needs <= 1 && !next.driver) throw userError_('กรุณาเลือกพนักงานขับรถ');
+  }
   let r, changes, statusChanged;
   withLock_(() => {
     r = findRequest_(String(no));
     statusChanged = r.status !== next.status;
+    const reassigned = ['vehicle', 'driver', 'startDate', 'startTime', 'endDate', 'endTime'].some((k) => r[k] !== next[k])
+      || (!STEPS_DONE[r.status] && STEPS_DONE[next.status]);
+    const clash = reassigned && input.allowOverlap !== 'yes' ? overlap_(r.no, next) : null;
+    if (clash) throw userError_('รถหรือคนขับซ้อนเวลากับคำขอเลขที่ ' + clash.no + ' ถ้าต้องการใช้ซ้อนกัน ให้ติ๊กยืนยันก่อนบันทึก');
+    r.signers = signers_(r, next.status);
     changes = applyChanges_(r, next, input.updatedAt, who);
   });
   if (!changes) return { mailed: true, unchanged: true };
   const mailed = mailRequester_(r, statusChanged ? 'สถานะคำขอใช้รถ: ' + r.status : 'เจ้าหน้าที่แก้ไขคำขอใช้รถ',
     statusChanged ? 'สถานะล่าสุด: ' + r.status : 'เจ้าหน้าที่แก้ไขข้อมูลคำขอของท่าน', changes);
   return { mailed: mailed };
+}
+
+/** คำขออื่นที่ยังไม่จบ และใช้รถหรือคนขับเดียวกันในเวลาที่ซ้อนกัน */
+function overlap_(no, next) {
+  const active = (x) => STEPS_DONE[x.status] && x.status !== STATUS.DONE;
+  if (!active(next)) return null;
+  return allRequests_().find((x) => x.no !== no && active(x)
+    && ((next.vehicle && x.vehicle === next.vehicle) || (next.driver && x.driver === next.driver))
+    && x.startDate + x.startTime < next.endDate + next.endTime && next.startDate + next.startTime < x.endDate + x.endTime);
 }
 
 // ---------- ใช้ร่วมกัน ----------
@@ -202,6 +277,16 @@ function text_(value, label, max, required) {
   if (required && !s) throw userError_('กรุณากรอก' + label);
   if (s.length > max) throw userError_(label + 'ยาวเกิน ' + max + ' ตัวอักษร');
   return s;
+}
+
+function mileage_(value, label) {
+  const s = String(value === undefined || value === null ? '' : value).replace(/,/g, '').trim();
+  if (!/^\d{0,7}$/.test(s)) throw userError_(label + 'ต้องเป็นตัวเลขไม่เกิน 7 หลัก');
+  return s && String(Number(s));
+}
+
+function checkMileage_(r) {
+  if (r.mileageOut && r.mileageIn && Number(r.mileageIn) < Number(r.mileageOut)) throw userError_('เลขไมล์กลับต้องไม่น้อยกว่าเลขไมล์ออก');
 }
 
 function oneOf_(value, list, label) {

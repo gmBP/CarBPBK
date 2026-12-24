@@ -13,6 +13,10 @@ const STATUS = {
   REJECTED: 'ไม่อนุมัติ',
   CANCELLED: 'ยกเลิก',
 };
+// จำนวนขั้นที่ผ่านแล้วของแต่ละสถานะ (จาก 6 ขั้นในไทม์ไลน์)
+const STEPS_DONE = {
+  [STATUS.HEAD]: 1, [STATUS.DEPUTY]: 2, [STATUS.DIRECTOR]: 3, [STATUS.APPROVED]: 4, [STATUS.TRAVELLING]: 4, [STATUS.DONE]: 6,
+};
 const STATUSES = Object.keys(STATUS).map((k) => STATUS[k]);
 const TRIPS = ['ไป-กลับ', 'พักค้าง'];
 const VEHICLE_TYPES = ['รถตู้', 'Mu-7', 'รถ 6 ล้อ', 'รถกระบะ'];
@@ -42,18 +46,31 @@ const REQUEST_COLUMNS = [
   ['vehicle', 'ทะเบียนรถที่จัด'],
   ['driver', 'พนักงานขับรถ'],
   ['staffNote', 'หมายเหตุเจ้าหน้าที่'],
+  ['opinion', 'ความเห็นหัวหน้างาน'],
+  ['signers', 'ผู้พิจารณา'], // ชื่อผู้พิจารณาแต่ละขั้น ณ วันที่บันทึก (JSON)
+  ['acceptedAt', 'คนขับรับงานเมื่อ'],
+  ['mileageOut', 'เลขไมล์ออก'],
+  ['mileageIn', 'เลขไมล์กลับ'],
+  ['driverNote', 'หมายเหตุคนขับ'],
+  ['files', 'ไฟล์แนบ'], // JSON [{ id, name }] ของไฟล์ใน Drive
 ];
 const LABEL = REQUEST_COLUMNS.reduce((o, c) => { o[c[0]] = c[1]; return o; }, {});
 
 const SHEETS = {
   requests: ['คำขอ', REQUEST_COLUMNS.map((c) => c[1])],
   history: ['ประวัติ', ['เวลา', 'เลขที่', 'ผู้ทำรายการ', 'รายการ', 'รายละเอียด']],
-  staff: ['เจ้าหน้าที่', ['อีเมล', 'ชื่อ']],
-  vehicles: ['รถ', ['ทะเบียน', 'ประเภท']],
-  drivers: ['คนขับ', ['ชื่อ-สกุล']],
+  staff: ['เจ้าหน้าที่', ['อีเมล', 'ชื่อ', 'สิทธิ์']],
+  vehicles: ['รถ', ['ทะเบียน', 'ประเภท', 'ใช้งาน']],
+  drivers: ['คนขับ', ['ชื่อ-สกุล', 'ใช้งาน']],
+  approvers: ['ผู้อนุมัติ', ['ขั้น', 'ชื่อ-สกุล', 'ตำแหน่ง', 'ใช้งาน', 'ลายเซ็น']],
+  signatures: ['ลายเซ็นผู้ขอ', ['เลขที่', 'ลายเซ็น']], // แยกชีต เพราะข้อความยาว ไม่ให้หน้ารายการช้า
 };
+const EDITOR = 'แก้ไข';
+const VIEWER = 'ดูอย่างเดียว';
+const ACTIVE = 'ใช้';
+const INACTIVE = 'ปิด';
 
-/** รันครั้งเดียวจากหน้าแก้ไข Apps Script: สร้างแท็บฐานข้อมูลและรหัสลับ รันซ้ำได้ ข้อมูลเดิมไม่หาย */
+/** รันครั้งเดียวจากหน้าแก้ไข Apps Script: สร้างแท็บฐานข้อมูล โฟลเดอร์ไฟล์แนบ และรหัสลับ รันซ้ำได้ ข้อมูลเดิมไม่หาย */
 function setup() {
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('SECRET')) props.setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
@@ -71,7 +88,8 @@ function setup() {
     sheet.getRange(1, 1, 1, headers.length).setNumberFormat('@').setValues([headers]).setFontWeight('bold');
     sheet.setFrozenRows(1);
   });
-  if (!readRows_('staff').length) appendRow_('staff', [Session.getEffectiveUser().getEmail().toLowerCase(), 'ผู้ดูแลระบบ']);
+  if (!readRows_('staff').length) appendRow_('staff', [Session.getEffectiveUser().getEmail().toLowerCase(), 'ผู้ดูแลระบบ', EDITOR]);
+  if (!props.getProperty('FOLDER_ID')) props.setProperty('FOLDER_ID', DriveApp.createFolder('ไฟล์แนบระบบขอใช้รถ').getId());
   console.log('ฐานข้อมูล: ' + book.getUrl());
 }
 
