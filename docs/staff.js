@@ -26,6 +26,7 @@ async function staffCall(action, ...args) {
 }
 
 $('#fields').innerHTML = $('#bookFields').innerHTML = tripFields();
+$('#bookName').innerHTML = nameFields();
 
 // ---------- หน้าต่าง ๆ ----------
 
@@ -163,6 +164,7 @@ function open(no) {
   $('#delete').textContent = 'ลบคำขอนี้';
   armed = null;
   for (const el of f) if (el.type !== 'button') el.disabled = !db.canEdit;
+  showOthers(form);
   changed();
   message('');
   view('detail');
@@ -194,10 +196,9 @@ function openBooking() {
   f.driver.innerHTML = choices(db.drivers);
   f.vehicle.value = vehicle || '';
   f.driver.value = driver || '';
-  if (!f.name.value && !f.email.value) {
+  if (!f.firstName.value && !f.email.value) {
     const me = db.tables.staff.find((x) => x[0].toLowerCase() === session.email);
-    f.email.value = session.email;
-    f.name.value = me ? me[1] : '';
+    fillForm($('#booking'), { email: session.email, ...(me && splitName(me[1])) });
   }
   bookingChanged();
 }

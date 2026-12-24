@@ -44,13 +44,48 @@ const today = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10
 const when = (r) => thaiDate(r.startDate) + ' ' + r.startTime + ' น. ถึง ' + thaiDate(r.endDate) + ' ' + r.endTime + ' น.';
 const options = (list) => list.map((x) => '<option>' + esc(x) + '</option>').join('');
 
+// รายการเลือกที่มี "อื่นๆ" ให้พิมพ์เอง ชีตเก็บเป็นข้อความธรรมดา จึงแก้รายการตรงนี้ได้โดยไม่ต้องแก้หลังบ้าน
+const FREE = 'อื่นๆ โปรดระบุ';
+const LISTS = {
+  title: ['นาย', 'นาง', 'นางสาว', 'ดร.', 'ผศ.'],
+  position: ['ผู้บริหารสถานศึกษา', 'ครู', 'บุคลากร'],
+  department: [...['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ'].map((x) => 'กลุ่มสาระการเรียนรู้' + x),
+    'กลุ่มงานแนะแนว', 'กลุ่มบริหารงานวิชาการ', 'กลุ่มบริหารงบประมาณ', 'กลุ่มบริหารงานบุคคล', 'กลุ่มบริหารทั่วไป'],
+};
+const NOT_BLANK = 'pattern=".*\\S.*" required';
+const pick = (name, label, max) => `<div><label>${label}<select name="${name}" data-pick required><option value="">เลือก${label}</option>${options([...LISTS[name], FREE])}</select></label>
+  <label hidden>ระบุ${label}<input name="${name}Other" maxlength="${max}" ${NOT_BLANK} disabled></label></div>`;
+const nameFields = () => `<div class="grid name">${pick('title', 'คำนำหน้า', 28)}
+  <label>ชื่อ<input name="firstName" autocomplete="given-name" maxlength="35" ${NOT_BLANK}></label>
+  <label>นามสกุล<input name="lastName" autocomplete="family-name" maxlength="35" ${NOT_BLANK}></label></div>`;
+
+/** แสดงช่องพิมพ์เองเฉพาะเมื่อเลือกอื่นๆ */
+function showOthers(form) {
+  form.querySelectorAll('[data-pick]').forEach((select) => {
+    const input = form.elements[select.name + 'Other'];
+    input.parentNode.hidden = select.value !== FREE;
+    input.disabled = select.disabled || select.value !== FREE;
+  });
+}
+document.addEventListener('change', (e) => { if (e.target.matches('[data-pick]')) showOthers(e.target.form); });
+document.addEventListener('reset', (e) => setTimeout(() => showOthers(e.target))); // ค่าในฟอร์มเปลี่ยนหลัง event นี้
+
+/** แยก "นางสาวสมใจ ใจดี" เป็น { title, firstName, lastName } ถ้าไม่มีคำนำหน้าที่รู้จัก title จะว่าง */
+function splitName(name) {
+  const full = name.trim();
+  // คำที่ยาวกว่ามาก่อน (นางสาว ก่อน นาง) และไม่นับชื่อที่บังเอิญขึ้นต้นเหมือนกัน เช่น นางาม
+  const title = [...LISTS.title].sort((a, b) => b.length - a.length).find((t) => full.startsWith(t) && !/^[ะ-ฺ็-๎]/.test(full.slice(t.length))) || '';
+  const [firstName, ...rest] = full.slice(title.length).trim().split(/\s+/);
+  return { title, firstName, lastName: rest.join(' ') };
+}
+
 // ช่องกรอกชุดเดียวกันทั้งหน้าขอใช้รถและหน้าเจ้าหน้าที่
 const TRIPS = ['ไป-กลับ', 'พักค้าง'];
 const VEHICLE_TYPES = ['รถตู้', 'Mu-7', 'รถ 6 ล้อ', 'รถกระบะ'];
 const tripFields = () => `
-  <div class="grid">
-    <label>หน่วยงาน / สังกัด<input name="department" maxlength="100" placeholder="เช่น กลุ่มสาระภาษาไทย" required></label>
-    <label>ตำแหน่ง<input name="position" maxlength="100" required></label>
+  ${pick('department', 'สังกัด', 100)}
+  <div class="grid two">
+    ${pick('position', 'ตำแหน่ง', 100)}
     <label>เบอร์ติดต่อ<input name="phone" type="tel" maxlength="30" required></label>
   </div>
   <label>วัตถุประสงค์การเดินทาง<textarea name="purpose" maxlength="500" rows="2" required></textarea></label>
@@ -67,15 +102,24 @@ const tripFields = () => `
     <label>จำนวนครู (คน)<input name="teachers" type="number" min="0" max="999" value="1" required></label>
     <label>จำนวนนักเรียน (คน)<input name="students" type="number" min="0" max="999" value="0" required></label>
   </div>
-  <label>ผู้ควบคุมรถ<input name="controller" maxlength="100" required></label>
+  <label>ผู้ควบคุมรถ<input name="controller" maxlength="100" placeholder="คำนำหน้า ชื่อ และนามสกุล" required></label>
   <label class="switch"><span>ต้องการพนักงานขับรถ<small>ปิดถ้ามีผู้ขับอยู่แล้ว</small></span><input name="needDriver" type="checkbox" value="ต้องการ" checked></label>`;
 
-const readForm = (form) => Object.fromEntries(new FormData(form));
-function fillForm(form, values) {
+/** ค่าในฟอร์ม ช่องที่เลือกอื่นๆ ได้ข้อความที่พิมพ์ และรวมคำนำหน้า ชื่อ นามสกุล เป็น name */
+function readForm(form) {
+  const f = Object.fromEntries(new FormData(form));
+  for (const key of Object.keys(LISTS)) if (f[key] === FREE) f[key] = f[key + 'Other'].trim();
+  if (f.firstName !== undefined) f.name = f.title + f.firstName.trim() + ' ' + f.lastName.trim();
+  return f;
+}
+function fillForm(form, given) {
+  const values = { ...given };
+  for (const key of Object.keys(LISTS)) if (values[key] && !LISTS[key].includes(values[key])) { values[key + 'Other'] = values[key]; values[key] = FREE; }
   for (const el of form.elements) {
     if (!el.name || values[el.name] === undefined) continue;
     if (el.type === 'checkbox') el.checked = el.value === values[el.name]; else el.value = values[el.name];
   }
+  showOthers(form);
 }
 
 // ลิงก์เอกสารและใบสั่งงานเก็บเลขที่กับรหัสไว้หลัง # ซึ่งเบราว์เซอร์ไม่ส่งไปที่เซิร์ฟเวอร์ของเว็บ
