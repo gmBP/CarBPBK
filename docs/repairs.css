@@ -1,0 +1,45 @@
+/* รายงาน บท.05 ในหน้าเจ้าหน้าที่ แผ่นบนจอและแผ่นพิมพ์เป็นชุดเดียวกัน */
+.tabs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;margin-bottom:16px;background:var(--card);border-radius:14px}
+.tabs button{border:0;background:none;color:var(--mut)}
+.tabs button[aria-pressed=true]{background:var(--royal);color:#fff}
+#repairBox{width:min(620px,94vw)}
+#repairBox h2{margin-bottom:12px}
+#repairs .row{margin-bottom:10px}
+#repairTotals b{font-size:clamp(20px,6vw,28px)}
+#repairTotals .kpi{overflow-wrap:anywhere}
+.bt05{position:relative}
+.bt05 h2{text-align:center;color:inherit}
+.bt05 .code{position:absolute;right:20px;top:20px;font-weight:700}
+.bt05 .car{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;margin:10px 0 14px}
+.bt05 .car span{min-width:120px;padding:0 10px;text-align:center;border-bottom:1px dotted currentColor;overflow-wrap:anywhere}
+@media (max-width:600px){.none{display:none!important}.bt05 .car{display:grid;grid-template-columns:auto minmax(0,1fr)}.bt05 h2{padding-top:26px}}
+@media print,(min-width:601px){
+  .bt05 table{min-width:860px}
+  .bt05 .recs :is(th,td):not(.noprint){border:1px solid #8a94a8;padding:7px 8px;text-align:center;font-weight:400;white-space:normal}
+  .bt05 .recs th:not(.noprint){font-weight:700;color:inherit}
+  .bt05 .recs td:nth-child(4){text-align:left!important}
+  .bt05 .recs tbody td:nth-child(5){text-align:right!important}
+  .bt05 .recs tbody td:is(:nth-child(2),:nth-child(5),:nth-child(7)){white-space:nowrap}
+  .bt05 .recs td.noprint{border:0;padding:4px 0 4px 10px;width:1%}
+  .bt05 th:nth-child(1){width:6%}
+  .bt05 th:nth-child(4){width:24%}
+  .bt05 th:nth-child(8){width:15%}
+}
+/* ขอบกระดาษเท่าแบบฟอร์มต้นฉบับ */
+@page{size:A4 landscape;margin:20mm 30mm 20mm 20mm}
+@media print{
+  .printing :is(header,.hero,.help,.noprint,#msg,dialog){display:none!important}
+  .printing main{padding:0;max-width:none}
+  .bt05{font-family:Sarabun,"Noto Sans Thai",Tahoma,sans-serif;font-size:12pt;line-height:1.4;color:#000;border:0;border-radius:0;box-shadow:none;padding:0;margin:0}
+  .bt05+.bt05{break-before:page}
+  .bt05 h2{font-size:14pt;padding-top:18px}
+  .bt05 .code{right:0;top:-8px;font-size:14pt}
+  .bt05 .car{flex-wrap:nowrap;font-size:14pt}
+  .bt05 .car b{flex:none}
+  .bt05 .car span{flex:1 1 auto}
+  .bt05 .scroll{overflow:visible}
+  .bt05 table{min-width:0;width:calc(100% - 2px)}
+  .bt05 .recs :is(th,td):not(.noprint){border-color:#000;padding:4px 6px}
+  .bt05 .recs th{font-size:12pt}
+  .bt05 tr{break-inside:avoid}
+}

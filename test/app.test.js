@@ -509,3 +509,53 @@ test('แก้ข้อมูลหลัก: ลบแถวได้ กั�
   assert.throws(() => save('staff', app.run('staffLoad', token).tables.staff, [[OWNER, '', 'ดูอย่างเดียว']]), /ตัวเอง/);
   assert.throws(() => save('requests', [], []), /ไม่ถูกต้อง/);
 });
+
+const REPAIR = { plate: 'กก 1', dateIn: '2026-12-01', mileage: '45,200', item: 'เปลี่ยนน้ำมันเครื่อง', amount: '1,250.5', place: 'ศูนย์บริการ', dateChecked: '2026-12-02', budget: 'เงินอุดหนุน' };
+function withVehicle() {
+  const app = createApp();
+  const token = app.signIn();
+  app.run('staffSaveTable', token, 'vehicles', [], [['กก 1', 'รถตู้', 'Commuter', '12', 'ใช้']]);
+  return { app, token, repairs: () => app.run('staffLoad', token).repairs };
+}
+
+test('ซ่อมบำรุง: เพิ่ม แก้ ลบ และเก็บประวัติ แม้ระบบเดิมยังไม่มีแท็บ', () => {
+  const { app, token, repairs } = withVehicle();
+  delete app.books.book.sheets['ซ่อมบำรุง'];
+  assert.deepEqual(repairs(), { vehicles: [{ plate: 'กก 1', type: 'รถตู้', model: 'Commuter' }], rows: [] });
+  app.run('staffSaveRepair', token, null, REPAIR);
+  app.run('staffSaveRepair', token, null, { ...REPAIR, item: 'เปลี่ยนยาง', amount: '', mileage: '', dateChecked: '' });
+  const [first, second] = repairs().rows;
+  assert.deepEqual(first.slice(1), ['กก 1', '2026-12-01', '45200', 'เปลี่ยนน้ำมันเครื่อง', '1250.50', 'ศูนย์บริการ', '2026-12-02', 'เงินอุดหนุน']);
+  app.run('staffSaveRepair', token, second, { ...REPAIR, item: 'เปลี่ยนยาง 4 เส้น' });
+  assert.throws(() => app.run('staffSaveRepair', token, second, REPAIR), /ถูกแก้หรือลบ/);
+  app.run('staffSaveRepair', token, first, null);
+  assert.throws(() => app.run('staffSaveRepair', token, first, null), /ถูกแก้หรือลบ/);
+  assert.deepEqual(repairs().rows.map((x) => x[4]), ['เปลี่ยนยาง 4 เส้น']);
+  assert.deepEqual(app.sheet('ประวัติ').rows.map((x) => x[3]).filter((x) => /ซ่อม/.test(x)), ['เพิ่มรายการซ่อม', 'เพิ่มรายการซ่อม', 'แก้ไขรายการซ่อม', 'ลบรายการซ่อม']);
+});
+
+test('ซ่อมบำรุง: ปฏิเสธข้อมูลผิด และผู้ที่ไม่มีสิทธิ์แก้', () => {
+  const { app, token, repairs } = withVehicle();
+  for (const bad of [{ plate: 'ขข 2' }, { dateIn: '' }, { dateIn: '2026-02-30' }, { dateChecked: '2026-11-30' }, { item: ' ' }, { budget: '' }, { amount: '-5' }, { amount: '1.234' }, { mileage: 'abc' }]) {
+    assert.throws(() => app.run('staffSaveRepair', token, null, { ...REPAIR, ...bad }), undefined, JSON.stringify(bad));
+  }
+  assert.throws(() => app.run('staffSaveRepair', token, null, null), /ไม่ถูกต้อง/);
+  assert.throws(() => app.run('staffSaveRepair', 'x', null, REPAIR), /เข้าส่วนเจ้าหน้าที่/);
+  app.run('staffSaveTable', token, 'staff', app.run('staffLoad', token).tables.staff, [[OWNER, 'ผู้ดูแลระบบ', 'แก้ไข'], ['boss@bp-school.ac.th', 'ผู้บริหาร', 'ดูอย่างเดียว']]);
+  const viewer = app.signIn('boss@bp-school.ac.th');
+  assert.throws(() => app.run('staffSaveRepair', viewer, null, REPAIR), /ดูได้อย่างเดียว/);
+  assert.equal(app.run('staffLoad', viewer).repairs.vehicles.length, 1);
+  assert.equal(repairs().rows.length, 0);
+});
+
+test('ซ่อมบำรุง: แก้ทะเบียนรถแล้วประวัติตามไปด้วย ลบรถแล้วประวัติยังอยู่และแก้ได้', () => {
+  const { app, token, repairs } = withVehicle();
+  app.run('staffSaveRepair', token, null, REPAIR);
+  const save = (rows) => app.run('staffSaveTable', token, 'vehicles', app.run('staffLoad', token).tables.vehicles, rows);
+  save([['กก 111', 'รถตู้', 'Commuter', '12', 'ปิด']]);
+  assert.equal(repairs().rows[0][1], 'กก 111');
+  assert.equal(repairs().vehicles[0].plate, 'กก 111');
+  save([]);
+  app.run('staffSaveRepair', token, repairs().rows[0], { ...REPAIR, plate: 'กก 111', amount: '99' });
+  assert.equal(repairs().rows[0][5], '99.00');
+});

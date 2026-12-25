@@ -8,6 +8,7 @@
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="repairs.css">
 </head>
 <body>
 <header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>ระบบขอใช้รถโรงเรียน</b><span>ส่วนเจ้าหน้าที่</span></div>
@@ -123,9 +124,26 @@
     <div id="calendar"></div>
   </section>
   <section id="reports" hidden>
-    <h1>รายงานสรุปการใช้รถ</h1>
-    <div class="row"><label>ช่วงเวลา<select id="period"></select></label><button id="csv">ดาวน์โหลดรายการ (CSV เปิดใน Excel/Sheets ได้)</button></div>
-    <div id="report"></div>
+    <h1 class="noprint">รายงาน</h1>
+    <div class="tabs noprint" id="reportTabs"><button data-report="usage" aria-pressed="true">การใช้รถ</button><button data-report="repairs" aria-pressed="false">ซ่อมบำรุงประจำรถ (บท.05)</button></div>
+    <div id="usage">
+      <div class="row"><label>ช่วงเวลา<select id="period"></select></label><button id="csv">ดาวน์โหลดรายการ (CSV เปิดใน Excel/Sheets ได้)</button></div>
+      <div id="report"></div>
+    </div>
+    <div id="repairs" hidden>
+      <p id="repairsOld" class="warn" hidden>ส่วนนี้จะใช้ได้เมื่อผู้ดูแลระบบอัปเดต Apps Script เป็นเวอร์ชันใหม่</p>
+      <div id="repairsReady">
+        <div class="grid noprint">
+          <label>รถ<select id="repairPlate"></select></label>
+          <label>ประเภทงบประมาณ<select id="repairBudget"></select></label>
+          <label>ช่วงเวลา (วันที่เข้าซ่อม)<select id="repairYear"></select></label>
+        </div>
+        <div class="row noprint"><button class="primary" id="repairAdd">+ เพิ่มรายการซ่อม</button><button id="repairPrint">พิมพ์ หรือบันทึกเป็น PDF</button><button id="repairCsv">ดาวน์โหลด CSV (Excel/Sheets)</button></div>
+        <p class="mut noprint">ตัวเลือกด้านบนมีผลกับทั้งหน้านี้ ไฟล์ PDF และ CSV ตอนพิมพ์ให้ปิดหัว/ท้ายกระดาษของเบราว์เซอร์</p>
+        <div class="kpis noprint" id="repairTotals"></div>
+        <div id="repairSheets"></div>
+      </div>
+    </div>
   </section>
   <section id="tables" hidden>
     <h1>ข้อมูลหลัก</h1>
@@ -144,6 +162,23 @@
   <p id="passwordError" role="alert"></p>
   <div class="row"><button type="button" id="passwordCancel">ยกเลิก</button><button class="primary grow">บันทึกรหัสผ่าน</button></div>
 </form></dialog>
+<dialog id="repairBox" class="box" aria-labelledby="repairTitle"><form id="repairForm">
+  <h2 id="repairTitle"></h2>
+  <label>รถ<select name="plate" required></select></label>
+  <div class="grid two">
+    <label>วันที่เข้าซ่อม<input name="dateIn" type="date" required></label>
+    <label>วันตรวจรับ<input name="dateChecked" type="date"></label>
+  </div>
+  <label>รายการซ่อม<textarea name="item" maxlength="500" rows="2" required></textarea></label>
+  <div class="grid two">
+    <label>เลขระยะทางเมื่อเข้าซ่อม<input name="mileage" inputmode="numeric" maxlength="9"></label>
+    <label>จำนวนเงิน (บาท)<input name="amount" inputmode="decimal" maxlength="15"></label>
+  </div>
+  <label>สถานที่ซ่อม<input name="place" maxlength="200"></label>
+  <div id="repairBudgetField"></div>
+  <p class="mut">ยังไม่ทราบระยะทาง จำนวนเงิน หรือวันตรวจรับ เว้นว่างไว้แล้วกลับมาแก้ไขได้</p>
+  <div class="row"><button type="button" class="danger" id="repairDelete">ลบ</button><button type="button" id="repairCancel">ยกเลิก</button><button class="primary grow">บันทึก</button></div>
+</form></dialog>
 <dialog id="viewer" aria-labelledby="fileName">
   <div class="tools"><div><b id="fileName"></b><span id="fileCount"></span></div>
     <button id="filePrev" aria-label="ไฟล์ก่อนหน้า">‹</button><button id="fileNext" aria-label="ไฟล์ถัดไป">›</button>
@@ -154,6 +189,7 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script src="staff.js"></script>
+<script src="repairs.js"></script>
 <script src="viewer.js"></script>
 </body>
 </html>
