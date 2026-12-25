@@ -254,20 +254,44 @@ td:first-child{text-align:left}
 #reports .row{align-items:flex-end;margin:0 0 14px}
 #reports .row label{margin:0}
 #reports .card{margin-top:16px}
-#editors h2{margin:26px 0 10px}
-.rec{display:flex;align-items:center;gap:12px 20px;padding:12px 16px;margin-bottom:8px}
-.vals{flex:1;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 16px}
-.vals small{display:block;color:var(--mut);font-size:13px}
-.vals span{overflow-wrap:anywhere}
-.vals .off{color:var(--bad);font-weight:600}
-.vals .sign{height:36px;margin:2px 0 0}
+/* ข้อมูลหลัก: การ์ดหัวข้ออยู่ซ้าย รายละเอียดอยู่ขวา จอเล็กกางใต้หัวข้อ */
+#editors{display:grid;gap:10px;margin-top:18px}
+.sec{justify-content:flex-start;gap:14px;width:100%;min-height:72px;padding:12px 16px;border-color:var(--line);border-radius:16px;text-align:left;box-shadow:0 2px 10px rgba(11,37,89,.06)}
+.sec:hover:enabled{border-color:var(--royal)}
+.sec span{flex:1}
+.sec b{display:block;font-size:17px;line-height:1.35;color:var(--navy)}
+.sec small{font-size:14px;font-weight:400;color:var(--mut)}
+.sec svg{flex:none;width:44px;height:44px;padding:10px;border-radius:12px;background:var(--soft);color:var(--royal);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sec .arrow{width:20px;height:20px;padding:0;background:none;color:var(--mut);transition:transform .2s}
+.sec[aria-expanded=true]{border-color:var(--royal);background:var(--soft)}
+.sec[aria-expanded=true] svg:first-child{background:var(--royal);color:#fff}
+.sec[aria-expanded=true] .arrow{color:var(--royal);transform:rotate(90deg)}
+.sec:disabled,.acts button:disabled,.panel [data-add]:disabled{cursor:not-allowed}
+.sec[aria-expanded=true]:disabled{opacity:1}
+.panel{margin:0}
+.panel .title button{font-size:16px}
+.recs :is(th,td){text-align:left;padding:10px 16px 10px 0;overflow-wrap:anywhere}
+.recs th{font-weight:500;padding-top:0;white-space:nowrap}
+.recs :is(th,td):last-child{padding-right:0}
+.recs tbody tr:last-child td{border-bottom:0;padding-bottom:0}
+.recs small{display:none;color:var(--mut);font-size:13px}
+.recs .off{color:var(--bad);font-weight:600}
+.recs .sign{height:36px;margin:0}
+.acts button{white-space:nowrap}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .acts svg{width:18px;height:18px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
-.acts button:disabled,#editors [data-add]:disabled{cursor:not-allowed}
-.row-edit{border:2px solid var(--royal);margin-bottom:12px}
+.row-edit{border:2px solid var(--royal);border-radius:14px;padding:16px;margin-bottom:12px}
+.recs .row-edit{margin:0}
+@media(max-width:940px){.panel h2{display:none}.panel .title{justify-content:flex-end}}
 .row-edit>b{display:block;color:var(--royal);margin-bottom:8px}
 .row-edit .grid{align-items:end;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .row-edit [data-remove]{margin-left:auto}
+@media(min-width:941px){
+  #editors{grid-template-columns:clamp(250px,22vw,320px) minmax(0,1fr);grid-template-rows:repeat(4,auto) 1fr;column-gap:20px}
+  .sec{grid-column:1}
+  .panel{grid-area:1/2/-1/3;align-self:start}
+  .sec[aria-expanded=true] .arrow{transform:none}
+}
 [data-table=approvers] .row-edit .grid{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .sign{display:block;height:50px;margin:4px 0}
 dl.card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px}
@@ -326,8 +350,13 @@ nav svg{flex:none}
   #fileClose{order:0}
   #fileSave{margin-left:auto}
   .card{padding:16px}
-  .rec{flex-direction:column;align-items:stretch}
-  .vals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .recs,.recs tbody{display:block}
+  .recs thead{display:none}
+  .recs tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;padding:12px 0;border-top:1px solid var(--line)}
+  .recs td,.recs tbody tr:last-child td{border:0;padding:0}
+  .recs small{display:block}
+  .recs td:last-child{grid-column:1/-1}
+  .recs tr:last-child{padding-bottom:0}
   .fleet{grid-template-columns:minmax(0,1fr)}
   .veh{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center;padding:10px 12px}
   .veh img{height:60px;margin:0}

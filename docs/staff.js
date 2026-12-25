@@ -402,21 +402,35 @@ const EDITORS = {
   vehicles: ['รถ', [['ทะเบียน'], ['ประเภท', VEHICLE_TYPES], ['รุ่น เช่น Commuter'], ['ที่นั่ง'], ['ใช้งาน', IN_USE]]],
   drivers: ['พนักงานขับรถ', [['ชื่อ-สกุล'], ['ใช้งาน', IN_USE]]],
   approvers: ['ผู้อนุมัติ', [['ขั้น', ['หัวหน้างานยานพาหนะ', 'รองผู้อำนวยการ', 'ผู้อำนวยการ']], ['ชื่อ-สกุล'], ['ตำแหน่งในเอกสาร'], ['ใช้งาน', IN_USE], ['ลายเซ็น', 'signature']]],
-  staff: ['เจ้าหน้าที่ที่เข้าหน้านี้ได้', [['อีเมล'], ['ชื่อ'], ['สิทธิ์', ['แก้ไข', 'ดูอย่างเดียว']]]],
+  staff: ['เจ้าหน้าที่', [['อีเมล'], ['ชื่อ'], ['สิทธิ์', ['แก้ไข', 'ดูอย่างเดียว']]]],
 };
 
+// การ์ดหัวข้อ: [หน่วยนับ, เส้นไอคอน]
+const CARDS = {
+  vehicles: ['คัน', '<path d="M3 16v-4l2.5-6h11l4.5 6v4zM3 12h18"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/>'],
+  drivers: ['คน', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.3 10.5l6.3.8M20.7 10.5l-6.3.8M12 14.5V21"/>'],
+  approvers: ['คน', '<path d="M7 3h7l5 5v13H5V3zM14 3v5h5M8.5 15l2.5 2.5 4.5-5"/>'],
+  staff: ['คน', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2.2.8 3.5 2.7 3.5 5.5"/>'],
+};
+// จอกว้างวางหัวข้อซ้ายรายละเอียดขวา และเปิดหนึ่งส่วนเสมอ จอเล็กรายละเอียดกางใต้หัวข้อ (ความกว้างเดียวกับใน app.css)
+const sideBySide = matchMedia('(min-width:941px)');
+let section = sideBySide.matches ? 'vehicles' : '';
+sideBySide.onchange = () => { if (sideBySide.matches && !section && db && db.canEdit) { section = 'vehicles'; tables(); } };
+
 const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5l3 3L8 19zM14 7l3 3"/></svg>';
+
+const heading = (label) => label.split(' เช่น')[0];
 
 function rowHtml(key, row, i) {
   const values = EDITORS[key][1].map(([label, kind], c) => {
     const v = row[c] || '';
-    if (kind === 'signature') return `<div><small>${label}</small>${v ? `<img class="sign" src="${esc(v)}" alt="ลายเซ็น">` : '<span>-</span>'}</div>`;
-    return `<div><small>${label.split(' เช่น')[0]}</small><span${v === IN_USE[1] ? ' class="off"' : ''}>${esc(v) || '-'}</span></div>`;
+    const value = kind === 'signature' && v ? `<img class="sign" src="${esc(v)}" alt="ลายเซ็น">` : `<span${v === IN_USE[1] ? ' class="off"' : ''}>${esc(v) || '-'}</span>`;
+    return `<td><small>${heading(label)}</small>${value}</td>`;
   }).join('');
   // ตั้งรหัสผ่านได้เฉพาะผู้ดูแลระบบ ของตัวเองใช้ปุ่มเปลี่ยนรหัสผ่านด้านบน
   const password = key === 'staff' && db.passwords && row[0].toLowerCase() !== session.email
     ? `<button type="button" data-password="${esc(row[0])}">${db.passwords.includes(row[0].toLowerCase()) ? 'ตั้งรหัสผ่านใหม่' : 'ตั้งรหัสผ่าน (ยังไม่มี)'}</button>` : '';
-  return `<div class="card rec"><div class="vals">${values}</div><div class="acts">${password}<button type="button" data-edit="${i}" aria-label="แก้ไข ${esc(row[key === 'approvers' ? 1 : 0])}">${PENCIL}แก้ไข</button></div></div>`;
+  return `<tr>${values}<td><div class="acts">${password}<button type="button" data-edit="${i}" aria-label="แก้ไข ${esc(row[key === 'approvers' ? 1 : 0])}">${PENCIL}แก้ไข</button></div></td></tr>`;
 }
 
 function editHtml(key, row, isNew) {
@@ -425,19 +439,31 @@ function editHtml(key, row, isNew) {
     if (kind === 'signature') return `<div><b>${label}</b><input type="hidden" data-col value="${esc(v)}">${v ? `<img class="sign" src="${esc(v)}" alt="ลายเซ็น">` : ''}<input type="file" accept="image/png,image/jpeg" aria-label="เลือกรูปลายเซ็น"></div>`;
     return `<label>${label}${kind ? `<select data-col>${options(kind)}</select>` : `<input data-col value="${esc(v)}">`}</label>`;
   }).join('');
-  return `<form class="card row-edit"><b>${isNew ? 'เพิ่มรายการใหม่' : 'กำลังแก้ไข'}</b><div class="grid">${fields}</div>
+  return `<form class="row-edit"><b>${isNew ? 'เพิ่มรายการใหม่' : 'กำลังแก้ไข'}</b><div class="grid">${fields}</div>
     <div class="row"><button class="primary">บันทึก</button><button type="button" data-cancel>ยกเลิก</button>${isNew ? '' : '<button type="button" class="danger" data-remove>ลบรายการนี้</button>'}</div></form>`;
 }
 
+function panelHtml(key) {
+  const list = db.tables[key];
+  const columns = EDITORS[key][1];
+  const open = editing ? editing.i : -1;
+  const rows = list.map((row, i) => (i === open ? `<tr class="open"><td colspan="${columns.length + 1}">${editHtml(key, row)}</td></tr>` : rowHtml(key, row, i))).join('');
+  return `<div class="card panel" id="panel" data-table="${key}"><div class="title"><h2>${EDITORS[key][0]}</h2><button type="button" data-add>+ เพิ่ม</button></div>
+    ${open === list.length ? editHtml(key, [], true) : ''}
+    ${list.length ? `<table class="recs"><thead><tr>${columns.map(([label]) => `<th>${heading(label)}</th>`).join('')}<td></td></tr></thead><tbody>${rows}</tbody></table>` : '<p class="mut">ยังไม่มีรายการ</p>'}</div>`;
+}
+
 function tables() {
+  if (editing) section = editing.key;
   $('#editors').innerHTML = Object.keys(EDITORS).map((key) => {
-    const list = db.tables[key];
-    const open = editing && editing.key === key ? editing.i : -1;
-    return `<div data-table="${key}"><h2>${EDITORS[key][0]}</h2>${list.map((row, i) => (i === open ? editHtml(key, row) : rowHtml(key, row, i))).join('')}
-      ${open === list.length ? editHtml(key, [], true) : `<div class="row"><button type="button" data-add>+ เพิ่ม</button></div>`}</div>`;
+    const [unit, icon] = CARDS[key];
+    const on = key === section;
+    const off = db.tables[key].filter((row) => row.includes(IN_USE[1])).length;
+    return `<button type="button" class="sec" data-section="${key}" aria-expanded="${on}"${on ? ' aria-controls="panel"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>
+      <span><b>${EDITORS[key][0]}</b><small>${db.tables[key].length} ${unit}${off ? ' (ปิด ' + off + ')' : ''}</small></span><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${on ? panelHtml(key) : ''}`;
   }).join('');
   if (!editing) return;
-  document.querySelectorAll('#editors [data-edit], #editors [data-add], #editors [data-password]').forEach((b) => { b.disabled = true; });
+  document.querySelectorAll('#editors [data-section], #editors [data-edit], #editors [data-add], #editors [data-password]').forEach((b) => { b.disabled = true; });
   const row = db.tables[editing.key][editing.i] || [];
   const cols = [...document.querySelectorAll('#editors [data-col]')];
   cols.forEach((x, c) => { if (x.tagName === 'SELECT' && row[c]) x.value = row[c]; });
@@ -462,6 +488,14 @@ function saveRow(row) {
 $('#editors').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.section) {
+    const same = b.dataset.section === section;
+    if (same && sideBySide.matches) return;
+    section = same ? '' : b.dataset.section;
+    tables();
+    $(`#editors [data-section=${b.dataset.section}]`).focus(); // หัวข้ออาจเลื่อนที่เมื่อส่วนอื่นหุบ ให้อยู่ในจอเสมอ
+    return;
+  }
   if (b.dataset.password) return openPassword(b.dataset.password);
   const key = b.closest('[data-table]').dataset.table;
   if (b.dataset.edit) return edit({ key, i: Number(b.dataset.edit) });
