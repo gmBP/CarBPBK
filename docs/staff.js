@@ -128,7 +128,7 @@ function searchText() {
 }
 
 // พิมพ์ได้ทุกสถานะ เพื่อนำไปเสนอลงนาม
-const printLink = (r) => `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('doc.html', r.no, r.docKey))}">พิมพ์ บท.04</a>`;
+const printLink = (r) => `<a class="button" target="_blank" rel="noopener" href="${esc(pageLink('doc.html', r.no, r.docKey) + '&by=staff')}">พิมพ์ บท.04</a>`;
 
 function list() {
   const q = searchText();

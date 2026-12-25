@@ -26,7 +26,8 @@ main.a4{font-family:Sarabun,"Noto Sans Thai",Tahoma,sans-serif;width:794px;max-w
 .a4 .choice.x::after{content:"";position:absolute;left:3px;top:-2px;width:4px;height:9px;border:solid #000;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .a4 .corner{display:flex;flex-direction:column;align-items:center;width:150px;margin:4px -25px 0 auto;font-size:12px;line-height:1.35}
 .a4 .corner span{font-size:11px;white-space:nowrap}
-.a4 .draft{position:absolute;left:84px;bottom:34px;font-size:13px;color:#b42318}
+.a4 .foot{position:absolute;left:84px;bottom:34px;font-size:13px}
+.a4 .draft{color:#b42318}
 .qr svg{display:block;width:100px;height:100px}
 .a4 .job{display:flex;gap:24px;border:1.5px dashed #555;padding:24px}
 .a4 .job>div:first-child{flex:1}
