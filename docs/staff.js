@@ -20,10 +20,11 @@ function signedOut() {
   for (const s of [...SECTIONS, 'verify', 'signout', 'changePassword']) $('#' + s).hidden = true;
   $('nav').hidden = $('#hero').hidden = true;
   editing = null;
-  for (const s of ['calendar', 'report', 'editors', 'papers', 'timeline', 'waiting', 'going', 'fleet', 'lanes', 'kpis', 'bookFleet']) $('#' + s).innerHTML = ''; // ไม่ทิ้งข้อมูลไว้บนหน้า
+  for (const s of ['calendar', 'report', 'editors', 'papers', 'timeline', 'waiting', 'going', 'fleet', 'lanes', 'kpis', 'bookFleet', 'repairTotals', 'repairSheets']) $('#' + s).innerHTML = ''; // ไม่ทิ้งข้อมูลไว้บนหน้า
   $('#booking').reset();
   $('#ask').elements.password.value = '';
   $('#passwordBox').close();
+  $('#repairBox').close();
   $('#ask').hidden = false;
   askForScan();
 }
@@ -85,6 +86,7 @@ async function load() {
   list();
   calendar();
   report();
+  repairReport();
   if (db.canEdit) tables();
 }
 
@@ -388,11 +390,14 @@ $('#period').onchange = report;
 $('#csv').onclick = () => {
   const columns = [['เลขที่', 'no'], ['สถานะ', 'status'], ['ผู้ขอ', 'name'], ['สังกัด', 'department'], ['ไปราชการที่', 'destination'], ['วันที่ออก', 'startDate'], ['เวลาออก', 'startTime'],
     ['วันที่กลับ', 'endDate'], ['เวลากลับ', 'endTime'], ['รูปแบบ', 'trip'], ['ครู', 'teachers'], ['นักเรียน', 'students'], ['รถ', 'vehicle'], ['คนขับ', 'driver'], ['ไมล์ออก', 'mileageOut'], ['ไมล์กลับ', 'mileageIn']];
+  downloadCsv('รายงานใช้รถ ' + $('#period').value, [columns.map((c) => c[0]), ...reportRows().map((r) => columns.map((c) => r[c[1]]))]);
+};
+
+function downloadCsv(name, rows) {
   // ข้อความที่ขึ้นต้นด้วยเครื่องหมายสูตรต้องไม่ถูก Excel คำนวณ
   const cell = (v) => '"' + (/^[=+\-@\t]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"';
-  const lines = [columns.map((c) => cell(c[0])), ...reportRows().map((r) => columns.map((c) => cell(r[c[1]])))];
-  download('รายงานใช้รถ ' + $('#period').value + '.csv', new Blob(['\ufeff' + lines.map((l) => l.join(',')).join('\r\n')], { type: 'text/csv' }));
-};
+  download(name + '.csv', new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+}
 
 // ---------- ข้อมูลหลัก ----------
 
@@ -637,4 +642,5 @@ addEventListener('hashchange', () => {
   load().then(openScanned, (e) => message(e.message, true));
 });
 
-if (session) start().catch((e) => message(e.message, true)); else signedOut();
+// รอให้ repairs.js โหลดก่อน เพราะ load() ใช้ฟังก์ชันในนั้น
+addEventListener('DOMContentLoaded', () => { if (session) start().catch((e) => message(e.message, true)); else signedOut(); });

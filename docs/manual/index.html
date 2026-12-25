@@ -86,7 +86,7 @@
 </section>
 <section class="slide part" id="staff" data-part="staff">
   <h2>สำหรับเจ้าหน้าที่</h2><p>เปิด <a href="../staff.html">gmbp.github.io/CarBPBK/staff.html</a> หรือกด “สำหรับเจ้าหน้าที่” ในหน้าแรก</p>
-  <ul><li><a href="#s-login">เข้าส่วนเจ้าหน้าที่</a></li><li><a href="#s-staff">เพิ่มเจ้าหน้าที่และรหัสผ่าน</a></li><li><a href="#s-tables">ตั้งค่าข้อมูลหลัก</a></li><li><a href="#s-home">ภาพรวมวันนี้</a></li><li><a href="#s-queue">ค้นหาคำขอ</a></li><li><a href="#s-assign">จัดรถและคนขับ</a></li><li><a href="#s-files">ดูหลักฐานการจอง</a></li><li><a href="#s-print">พิมพ์ บท.04 เสนอลงนาม</a></li><li><a href="#s-scan">สแกน QR อัปเดตสถานะ</a></li><li><a href="#s-approve">บันทึกผลอนุมัติ</a></li><li><a href="#s-ready">ออกใบสั่งงานคนขับ</a></li><li><a href="#s-book">จองรถแทนผู้อื่น</a></li><li><a href="#s-delete">แก้ไข ยกเลิก และลบ</a></li><li><a href="#s-cal">ปฏิทิน</a></li><li><a href="#s-report">รายงาน</a></li></ul>
+  <ul><li><a href="#s-login">เข้าส่วนเจ้าหน้าที่</a></li><li><a href="#s-staff">เพิ่มเจ้าหน้าที่และรหัสผ่าน</a></li><li><a href="#s-tables">ตั้งค่าข้อมูลหลัก</a></li><li><a href="#s-home">ภาพรวมวันนี้</a></li><li><a href="#s-queue">ค้นหาคำขอ</a></li><li><a href="#s-assign">จัดรถและคนขับ</a></li><li><a href="#s-files">ดูหลักฐานการจอง</a></li><li><a href="#s-print">พิมพ์ บท.04 เสนอลงนาม</a></li><li><a href="#s-scan">สแกน QR อัปเดตสถานะ</a></li><li><a href="#s-approve">บันทึกผลอนุมัติ</a></li><li><a href="#s-ready">ออกใบสั่งงานคนขับ</a></li><li><a href="#s-book">จองรถแทนผู้อื่น</a></li><li><a href="#s-delete">แก้ไข ยกเลิก และลบ</a></li><li><a href="#s-cal">ปฏิทิน</a></li><li><a href="#s-report">รายงานการใช้รถ</a></li><li><a href="#s-repair-add">บันทึกการซ่อมบำรุง</a></li><li><a href="#s-repair">รายงาน บท.05</a></li></ul>
 </section>
 <section class="slide small" id="s-login" data-part="staff">
   <h2>เข้าส่วนเจ้าหน้าที่</h2>
@@ -201,10 +201,24 @@
   </div>
 </section>
 <section class="slide " id="s-report" data-part="staff">
-  <h2>รายงานสรุป</h2>
+  <h2>รายงานการใช้รถ</h2>
   <div class="body">
     <div class="say"><ol><li>เลือกดูเป็นเดือน หรือทั้งปีงบประมาณ</li><li>ดาวน์โหลดเป็นไฟล์ CSV เปิดใน Excel หรือ Google Sheets</li><li>สรุปจำนวนเที่ยวและระยะทาง แยกตามรถ คนขับ และสังกัด</li></ol><p class="note">ระยะทางคิดจากเลขไมล์ที่คนขับบันทึก</p></div>
     <figure><a href="img/s-report.webp" target="_blank" rel="noopener"><img src="img/s-report.webp" width="1800" height="1170" alt="หน้ารายงาน" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-repair-add" data-part="staff">
+  <h2>บันทึกการซ่อมบำรุงประจำรถ</h2>
+  <div class="body">
+    <div class="say"><ol><li>เมนู “รายงาน” กด “ซ่อมบำรุงประจำรถ (บท.05)” แล้วกด “+ เพิ่มรายการซ่อม”</li><li>เลือกรถ กรอกวันที่เข้าซ่อม และรายการซ่อม</li><li>เลือกประเภทงบประมาณ ถ้าไม่มีให้เลือก “อื่นๆ โปรดระบุ” แล้วพิมพ์เอง ครั้งต่อไปจะมีให้เลือก</li><li>กด “บันทึก”</li></ol><p class="note">ยังไม่ทราบระยะทาง จำนวนเงิน หรือวันตรวจรับ เว้นว่างไว้ แล้วกด “แก้ไข” ท้ายรายการเพื่อเติมภายหลัง</p></div>
+    <figure><a href="img/s-repair-add.webp" target="_blank" rel="noopener"><img src="img/s-repair-add.webp" width="1800" height="1170" alt="หน้าต่างเพิ่มรายการซ่อม" loading="lazy"></a></figure>
+  </div>
+</section>
+<section class="slide " id="s-repair" data-part="staff">
+  <h2>รายงานซ่อมบำรุง บท.05 และดาวน์โหลดแยกประเภทงบ</h2>
+  <div class="body">
+    <div class="say"><ol><li>เมนู “รายงาน” กด “ซ่อมบำรุงประจำรถ (บท.05)”</li><li>เลือกรถทีละคันหรือทุกคัน แต่ละคันแยกคนละแผ่น</li><li>เลือกประเภทงบเดียว หรือ “ทุกประเภท แยกแผ่นตามประเภทงบ”</li><li>กด “พิมพ์ หรือบันทึกเป็น PDF” ได้แบบ บท.05 แนวนอน A4</li><li>หรือดาวน์โหลด CSV เปิดใน Excel</li></ol><p class="note">ไฟล์ที่ได้ตรงกับรายการที่เห็นบนจอ</p></div>
+    <figure><a href="img/s-repair.webp" target="_blank" rel="noopener"><img src="img/s-repair.webp" width="1800" height="1170" alt="รายงานซ่อมบำรุงประจำรถ" loading="lazy"></a></figure>
   </div>
 </section>
 <section class="slide part" id="driver" data-part="driver">

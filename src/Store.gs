@@ -66,6 +66,7 @@ const SHEETS = {
   vehicles: ['รถ', ['ทะเบียน', 'ประเภท', 'รุ่น', 'ที่นั่ง', 'ใช้งาน']],
   drivers: ['คนขับ', ['ชื่อ-สกุล', 'ใช้งาน']],
   approvers: ['ผู้อนุมัติ', ['ขั้น', 'ชื่อ-สกุล', 'ตำแหน่ง', 'ใช้งาน', 'ลายเซ็น']],
+  repairs: ['ซ่อมบำรุง', ['รหัส', 'ทะเบียน', 'วันที่เข้าซ่อม', 'เลขระยะทางเมื่อเข้าซ่อม', 'รายการซ่อม', 'จำนวนเงิน (บาท)', 'สถานที่ซ่อม', 'วันตรวจรับ', 'ประเภทงบประมาณ']],
   signatures: ['ลายเซ็นผู้ขอ', ['เลขที่', 'ลายเซ็น']], // แยกชีต เพราะข้อความยาว ไม่ให้หน้ารายการช้า
 };
 const EDITOR = 'แก้ไข';
@@ -84,23 +85,30 @@ function setup() {
     book = SpreadsheetApp.create('ฐานข้อมูลระบบขอใช้รถโรงเรียน');
     props.setProperty('SHEET_ID', book.getId());
   }
-  Object.keys(SHEETS).forEach((key) => {
-    const [name, headers] = SHEETS[key];
-    if (book.getSheetByName(name)) return;
-    const sheet = book.insertSheet(name);
-    sheet.getRange(1, 1, 1, headers.length).setNumberFormat('@').setValues([headers]).setFontWeight('bold');
-    sheet.setFrozenRows(1);
-  });
+  Object.keys(SHEETS).forEach((key) => addSheet_(book, key));
   if (!readRows_('staff').length) appendRow_('staff', [Session.getEffectiveUser().getEmail().toLowerCase(), 'ผู้ดูแลระบบ', EDITOR]);
   if (!props.getProperty('FOLDER_ID')) props.setProperty('FOLDER_ID', DriveApp.createFolder('ไฟล์แนบระบบขอใช้รถ').getId());
   console.log('ฐานข้อมูล: ' + book.getUrl());
 }
 
-function sheet_(key) {
+/** สร้างแท็บพร้อมหัวคอลัมน์ ถ้ามีอยู่แล้วไม่ทำอะไร */
+function addSheet_(book, key) {
+  const [name, headers] = SHEETS[key];
+  if (book.getSheetByName(name)) return;
+  const sheet = book.insertSheet(name);
+  sheet.getRange(1, 1, 1, headers.length).setNumberFormat('@').setValues([headers]).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+}
+
+function book_() {
   const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
   if (!id) throw userError_('ยังไม่ได้ตั้งค่าระบบ ให้เจ้าของระบบรันฟังก์ชัน setup ก่อน');
+  return SpreadsheetApp.openById(id);
+}
+
+function sheet_(key) {
   const [name, headers] = SHEETS[key];
-  const sheet = SpreadsheetApp.openById(id).getSheetByName(name);
+  const sheet = book_().getSheetByName(name);
   if (!sheet) throw userError_('ไม่พบชีต "' + name + '"');
   const actual = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
   // ถ้ามีคนสลับหรือลบคอลัมน์ ให้หยุดทันที ดีกว่าเขียนข้อมูลผิดช่อง

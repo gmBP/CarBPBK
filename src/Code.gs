@@ -13,7 +13,7 @@ function actions_() {
     // เจ้าหน้าที่
     staffSignIn: staffSignIn_, staffChangePassword: staffChangePassword_, staffSetPassword: staffSetPassword_,
     staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
-    staffLoad: staffLoad_, staffBook: staffBook_, staffSave: staffSave_, staffDelete: staffDelete_, staffRestore: staffRestore_, staffFile: staffFile_, staffSaveTable: staffSaveTable_,
+    staffLoad: staffLoad_, staffBook: staffBook_, staffSave: staffSave_, staffDelete: staffDelete_, staffRestore: staffRestore_, staffFile: staffFile_, staffSaveTable: staffSaveTable_, staffSaveRepair: staffSaveRepair_,
   };
 }
 
@@ -315,6 +315,7 @@ function staffLoad_(token) {
     fleet: fleet_(),
     drivers: readRows_('drivers').filter((x) => x[0] && x[1] !== INACTIVE).map((x) => x[0]),
     tables: canEdit ? tables_() : null,
+    repairs: repairs_(),
   };
 }
 
@@ -463,6 +464,13 @@ function checkMileage_(r) {
   if (r.mileageOut && r.mileageIn && Number(r.mileageIn) < Number(r.mileageOut)) throw userError_('เลขไมล์กลับต้องไม่น้อยกว่าเลขไมล์ออก');
 }
 
+function date_(value, label) {
+  const s = String(value || '');
+  const d = new Date(s + 'T00:00:00Z');
+  if (!/^\d{4}-\d\d-\d\d$/.test(s) || isNaN(d) || d.toISOString().slice(0, 10) !== s) throw userError_('กรุณาระบุ' + label);
+  return s;
+}
+
 function oneOf_(value, list, label) {
   if (list.indexOf(value) < 0) throw userError_('กรุณาเลือก' + label);
   return value;
@@ -481,12 +489,7 @@ function validateIdentity_(input) {
 }
 
 function validateTrip_(input) {
-  const date = (k) => {
-    const s = String(input[k] || '');
-    const d = new Date(s + 'T00:00:00Z');
-    if (!/^\d{4}-\d\d-\d\d$/.test(s) || isNaN(d) || d.toISOString().slice(0, 10) !== s) throw userError_('กรุณาระบุ' + LABEL[k]);
-    return s;
-  };
+  const date = (k) => date_(input[k], LABEL[k]);
   const time = (k) => {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input[k])) throw userError_('กรุณาระบุ' + LABEL[k]);
     return String(input[k]);
