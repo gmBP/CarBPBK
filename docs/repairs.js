@@ -2,12 +2,13 @@
 
 const REPAIR_FIELDS = ['id', 'plate', 'dateIn', 'mileage', 'item', 'amount', 'place', 'dateChecked', 'budget']; // ลำดับคอลัมน์ในชีต
 const REPAIR_HEADS = ['ที่', 'วันที่เข้าซ่อม', 'เลขระยะทางเมื่อเข้าซ่อม', 'รายการซ่อม', 'จำนวนเงิน (บาท)', 'สถานที่ซ่อม', 'วันตรวจรับ', 'ประเภทงบประมาณ'];
-const BUDGETS = ['เงินงบประมาณ', 'เงินอุดหนุน', 'เงินรายได้สถานศึกษา'];
+LISTS.budget = ['เงินอุดหนุน', 'เงินรายได้']; // pick() เติม "อื่นๆ โปรดระบุ" ให้
 const SPLIT = 'split'; // ทุกประเภทงบ แต่แยกแผ่นตามประเภท
 const baht = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const byThai = (a, b) => a.localeCompare(b, 'th');
 
 let repairList = [];
+let budgets = LISTS.budget; // รวมประเภทที่พิมพ์เองในช่องอื่นๆ ใช้กรองและแยกแผ่น
 
 /** เปลี่ยนตัวเลือกโดยคงค่าที่เลือกไว้ถ้ายังมีอยู่ items: [[value, ข้อความ]] */
 function refill(select, items) {
@@ -31,11 +32,10 @@ function repairReport() {
   if (!db.repairs) return;
   repairList = db.repairs.rows.map((row) => ({ row, ...Object.fromEntries(REPAIR_FIELDS.map((k, i) => [k, row[i]])) }))
     .sort((a, b) => (a.dateIn < b.dateIn ? -1 : a.dateIn > b.dateIn ? 1 : 0));
-  // ประเภทงบที่เคยพิมพ์เองกลายเป็นตัวเลือก จะได้สะกดตรงกัน
-  LISTS.budget = [...new Set([...BUDGETS, ...repairList.map((r) => r.budget).sort(byThai)])];
+  budgets = [...new Set([...LISTS.budget, ...repairList.map((r) => r.budget).sort(byThai)])];
   const years = [...new Set([today(), ...repairList.map((r) => r.dateIn)].map(fiscalYear))].sort().reverse();
   refill($('#repairPlate'), [['', 'ทุกคัน'], ...repairVehicles().map((v) => [v.plate, vehicleName(v)])]);
-  refill($('#repairBudget'), [['', 'ทุกประเภท รวมในแผ่นเดียว'], [SPLIT, 'ทุกประเภท แยกแผ่นตามประเภทงบ'], ...LISTS.budget.map((b) => ['=' + b, 'เฉพาะ ' + b])]);
+  refill($('#repairBudget'), [['', 'ทุกประเภท รวมในแผ่นเดียว'], [SPLIT, 'ทุกประเภท แยกแผ่นตามประเภทงบ'], ...budgets.map((b) => ['=' + b, 'เฉพาะ ' + b])]);
   refill($('#repairYear'), [['', 'ทั้งหมด'], ...years.map((y) => [String(y), 'ปีงบประมาณ ' + y])]);
   $('#repairAdd').hidden = !db.canEdit;
   $('#repairAdd').disabled = !db.repairs.vehicles.length;
@@ -47,7 +47,7 @@ function repairPages() {
   const [plate, budget, year] = ['#repairPlate', '#repairBudget', '#repairYear'].map((s) => $(s).value);
   const rows = repairList.filter((r) => (!plate || r.plate === plate) && (!year || String(fiscalYear(r.dateIn)) === year)
     && (!budget.startsWith('=') || r.budget === budget.slice(1)));
-  const groups = budget === SPLIT ? LISTS.budget.map((b) => rows.filter((r) => r.budget === b)) : [rows];
+  const groups = budget === SPLIT ? budgets.map((b) => rows.filter((r) => r.budget === b)) : [rows];
   const pages = groups.flatMap((list) => repairVehicles().map((vehicle) => ({ vehicle, rows: list.filter((r) => r.plate === vehicle.plate) }))).filter((p) => p.rows.length);
   // เลือกรถที่ไม่มีรายการ ยังได้แบบฟอร์มเปล่าของรถคันนั้น
   if (!pages.length && plate) pages.push({ vehicle: repairVehicles().find((v) => v.plate === plate), rows: [] });
@@ -59,7 +59,7 @@ function drawRepairs() {
   const rows = pages.flatMap((p) => p.rows);
   const sum = (list) => baht(list.reduce((total, r) => total + Math.round(Number(r.amount) * 100), 0) / 100);
   $('#repairTotals').innerHTML = kpis([[rows.length, 'รายการซ่อม'], [sum(rows), 'รวมทุกประเภทงบ (บาท)'],
-    ...LISTS.budget.filter((b) => rows.some((r) => r.budget === b)).map((b) => [sum(rows.filter((r) => r.budget === b)), esc(b) + ' (บาท)'])]);
+    ...budgets.filter((b) => rows.some((r) => r.budget === b)).map((b) => [sum(rows.filter((r) => r.budget === b)), esc(b) + ' (บาท)'])]);
   const canEdit = db.canEdit;
   $('#repairSheets').innerHTML = pages.map(({ vehicle, rows: list }) => `<article class="card bt05"><div class="code">บท.05</div><h2>รายละเอียดการซ่อมบำรุง</h2>
     <p class="car"><b>หมายเลขทะเบียน</b><span>${esc(vehicle.plate)}</span><b>ประเภท</b><span>${esc(vehicle.type)}</span><b>รุ่น</b><span>${esc(vehicle.model)}</span></p>
@@ -111,7 +111,9 @@ function openRepair(r) {
   $('#repairTitle').textContent = r ? 'แก้ไขรายการซ่อม' : 'เพิ่มรายการซ่อม';
   form.elements.plate.innerHTML = '<option value="">เลือกรถ</option>' + repairVehicles().filter((v) => v.type || (r && r.plate === v.plate))
     .map((v) => `<option value="${esc(v.plate)}">${esc(vehicleName(v))}</option>`).join('');
-  $('#repairBudgetField').innerHTML = pick('budget', 'ประเภทงบประมาณ', 100);
+  // แนะนำชื่อที่เคยพิมพ์ จะได้สะกดตรงกันและอยู่แผ่นเดียวกัน
+  $('#repairBudgetField').innerHTML = pick('budget', 'ประเภทงบประมาณ', 100) + `<datalist id="budgetNames">${options(budgets.filter((b) => !LISTS.budget.includes(b)))}</datalist>`;
+  form.elements.budgetOther.setAttribute('list', 'budgetNames');
   const budget = $('#repairBudget').value;
   fillForm(form, r || { plate: $('#repairPlate').value, budget: budget.startsWith('=') ? budget.slice(1) : '' });
   $('#repairDelete').hidden = !r;
