@@ -1,6 +1,8 @@
 // เอกสาร บท.04 (doc.html) และใบสั่งงานคนขับ (job.html) ขนาด A4
 const no = linkParams().get('no');
 const key = linkParams().get('k');
+// ลิงก์จากหน้าเจ้าหน้าที่มี by=staff ลิงก์ของครู (หน้าเว็บและอีเมล) ไม่มี
+const byStaff = linkParams().get('by') === 'staff';
 const isJob = location.pathname.endsWith('job.html');
 
 const long = (iso) => (iso ? thaiDate(iso, MONTHS) : '');
@@ -54,7 +56,8 @@ function documentHtml(r) {
     ${opinion('ความเห็นหัวหน้างานยานพาหนะ', 'เห็นควรพิจารณา<br>' + headText, head)}
     ${opinion('ความเห็นรองผู้อำนวยการกลุ่มการบริหารทั่วไป', 'เห็นควรพิจารณา<br>' + verdict(deputy, r.staffNote), deputy)}
     ${opinion('ความเห็นชอบของผู้อำนวยการโรงเรียน', verdict(director, r.staffNote), director)}
-    ${r.approved ? '' : `<div class="draft">พิมพ์ก่อนอนุมัติครบ (สถานะ: ${esc(r.status)})</div>`}
+    <div class="foot">${r.approved ? '' : `<div class="draft">พิมพ์ก่อนอนุมัติครบ (สถานะ: ${esc(r.status)})</div>`}
+      ${byStaff ? '' : '<div>หมายเหตุ หากต้องการเอกสารฉบับจริงให้ติดต่องานยานพาหนะ กลุ่มบริหารทั่วไป</div>'}</div>
     <div class="corner"><div class="qr">${qr(staffLink(r.no))}</div><b>${esc(r.no)}</b><span>เจ้าหน้าที่สแกนอัปเดตสถานะ</span></div>`;
 }
 
