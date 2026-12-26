@@ -48,6 +48,8 @@ repo นี้เป็นสาธารณะ ห้าม commit ชื่อ
 
 ผู้ที่ถือใบสั่งงานถือว่าเป็นคนขับของงานนั้น เปลี่ยนคนขับแล้ว QR ใบเดิมใช้ไม่ได้ ส่วนผู้ที่มีลิงก์ บท.04 เปิดเอกสารฉบับนั้นได้โดยไม่ต้องเข้าระบบ
 
+`docs/fonts/` คือฟอนต์ TH Sarabun New 1.35 ของ SIPA ([GPL-2.0 พร้อมข้อยกเว้นให้ฝังในเอกสารได้](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)) แปลงเป็น woff2 ใช้กับ บท.04 บท.05 และใบสั่งงาน
+
 `docs/qrcode.js` คือ [qrcode-generator](https://www.npmjs.com/package/qrcode-generator) 2.0.4 (MIT) และ `docs/pdfjs/` คือ [pdfjs-dist](https://www.npmjs.com/package/pdfjs-dist) 4.10.38 รุ่น legacy (Apache-2.0) ใช้แสดงไฟล์แนบ PDF ในหน้าเจ้าหน้าที่
 
 รหัสผ่านเจ้าหน้าที่: เบราว์เซอร์แปลงด้วย PBKDF2 ก่อนส่ง หลังบ้านเก็บเฉพาะ HMAC กับ salt รายคนใน Script Properties (`PASSWORD <อีเมล>`) ผิด 5 ครั้งล็อก 15 นาที เปลี่ยนรหัสแล้ว session เดิมใช้ไม่ได้ เฉพาะเจ้าของ Apps Script ตั้งรหัสให้ผู้อื่นได้ ถ้าเปลี่ยน `SECRET` ทุกคนต้องตั้งรหัสผ่านใหม่

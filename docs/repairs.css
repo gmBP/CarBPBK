@@ -30,16 +30,16 @@
 @media print{
   .printing :is(header,.hero,.help,.noprint,#msg,dialog){display:none!important}
   .printing main{padding:0;max-width:none}
-  .bt05{font-family:Sarabun,"Noto Sans Thai",Tahoma,sans-serif;font-size:12pt;line-height:1.4;color:#000;border:0;border-radius:0;box-shadow:none;padding:0;margin:0}
+  .bt05{font-family:"TH Sarabun New",Sarabun,"Noto Sans Thai",Tahoma,sans-serif;font-size:16pt;line-height:1.15;color:#000;border:0;border-radius:0;box-shadow:none;padding:0;margin:0}
   .bt05+.bt05{break-before:page}
-  .bt05 h2{font-size:14pt;padding-top:18px}
-  .bt05 .code{right:0;top:-8px;font-size:14pt}
-  .bt05 .car{flex-wrap:nowrap;font-size:14pt}
+  .bt05 h2{font-size:16pt;padding-top:18px}
+  .bt05 .code{right:0;top:-8px;font-size:16pt}
+  .bt05 .car{flex-wrap:nowrap;font-size:16pt}
   .bt05 .car b{flex:none}
   .bt05 .car span{flex:1 1 auto}
   .bt05 .scroll{overflow:visible}
   .bt05 table{min-width:0;width:calc(100% - 2px)}
   .bt05 .recs :is(th,td):not(.noprint){border-color:#000;padding:4px 6px}
-  .bt05 .recs th{font-size:12pt}
+  .bt05 .recs th{font-size:16pt}
   .bt05 tr{break-inside:avoid}
 }
