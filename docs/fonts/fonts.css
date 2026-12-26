@@ -1,0 +1,3 @@
+/* ฟอนต์เอกสารราชการ เก็บไว้ในเว็บเพราะ Google Fonts ไม่มี และเครื่องผู้ใช้อาจไม่ได้ติดตั้ง */
+@font-face{font-family:"TH Sarabun New";font-weight:400;src:url(THSarabunNew-Regular.woff2) format("woff2")}
+@font-face{font-family:"TH Sarabun New";font-weight:700;src:url(THSarabunNew-Bold.woff2) format("woff2")}

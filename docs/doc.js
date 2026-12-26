@@ -20,7 +20,7 @@ function qr(text) {
 
 function sign(image, name, title, date, after = '') {
   return `<div class="sg"><div class="ln"><span class="w">ลงชื่อ</span><span class="s">${image ? `<img src="${esc(image)}" alt="ลายเซ็น">` : ''}</span><span class="w">${after}</span></div>
-    <div>(${name ? esc(name) : '.'.repeat(46)})</div><div>${esc(title)}</div>${date ? `<div class="sm">${esc(long(date))}</div>` : ''}</div>`;
+    <div>(${name ? esc(name) : '.'.repeat(46)})</div><div>${esc(title)}</div>${date ? `<div>${esc(long(date))}</div>` : ''}</div>`;
 }
 
 const box = (on, text) => `<span class="choice${on ? ' x' : ''}"></span>${text}`;

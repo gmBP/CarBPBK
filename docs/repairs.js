@@ -89,7 +89,9 @@ function repairFileName() {
   return ['บท.05 ซ่อมบำรุง', $('#repairPlate').value || 'ทุกคัน', budget === SPLIT ? 'แยกประเภทงบ' : budget.slice(1), year && 'ปีงบ ' + year].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g, '-');
 }
 
-$('#repairPrint').onclick = () => {
+$('#repairPrint').onclick = async () => {
+  // ฟอนต์นี้ใช้เฉพาะตอนพิมพ์ เบราว์เซอร์จึงยังไม่ได้โหลด ถ้าโหลดไม่ได้ให้พิมพ์ด้วยฟอนต์สำรอง
+  await Promise.all(['16pt', 'bold 16pt'].map((f) => document.fonts.load(f + ' "TH Sarabun New"'))).catch(() => {});
   const title = document.title;
   addEventListener('afterprint', () => { document.title = title; document.body.classList.remove('printing'); }, { once: true });
   document.title = repairFileName(); // เบราว์เซอร์ใช้เป็นชื่อไฟล์ PDF
