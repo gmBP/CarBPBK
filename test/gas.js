@@ -112,6 +112,9 @@ function createApp({ existing, now = '2026-12-24T03:00:00Z', owner = 'owner@bp-s
   app.save = (token, no, changes) => app.run('staffSave', token, no, { ...app.run('staffLoad', token).requests.find((r) => r.no === no), ...changes });
   app.sheet = (name) => app.books.book.getSheetByName(name);
   app.code = () => app.mail.at(-1).body.match(/\d{8}/)[0];
+  /** token ของผู้ขอที่ยืนยันอีเมลแล้ว โดยไม่ผ่านการส่งรหัส */
+  app.user = (email = 'teacher@bp-school.ac.th') => context.newUserSession_(email).token;
+  app.submit = (input) => app.run('submitRequest', app.user(input.email), input);
   app.signIn = (email = owner) => app.run('staffVerifyCode', app.run('staffRequestCode', email), app.code()).token;
 
   context.setup();
