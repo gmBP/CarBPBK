@@ -1,13 +1,15 @@
 // ระบบหลังบ้าน: หน้าเว็บอยู่บน GitHub Pages (โฟลเดอร์ docs/) และเรียกเข้ามาทาง doPost
 //
 // ลิงก์นี้เปิดสาธารณะ ใครก็เรียกได้ ทุกคำสั่งจึงต้องตรวจข้อมูลและสิทธิ์เอง
-// ผู้ขอไม่มีคำสั่งแก้ไขหรือยกเลิก คำสั่ง getDocument/getJob/reportJob ต้องมีรหัสจากลิงก์ คำสั่ง staff* ที่อ่านหรือแก้ข้อมูลต้องมี token ของเจ้าหน้าที่
+// ผู้ขอไม่มีคำสั่งแก้ไขหรือยกเลิก และต้องมี token จากการยืนยันอีเมล คำสั่ง getDocument/getJob/reportJob ต้องมีรหัสจากลิงก์ คำสั่ง staff* ที่อ่านหรือแก้ข้อมูลต้องมี token ของเจ้าหน้าที่
 
 // เป็นฟังก์ชันเพราะ Apps Script โหลดไฟล์ทีละไฟล์ ค่าที่อ้างถึงไฟล์อื่นจึงต้องอ่านตอนใช้งาน
 function actions_() {
   return {
     // ทุกคน
-    submitRequest: submitRequest_, getMyRequests: getMyRequests_, mailMyDocument: mailMyDocument_, getBoard: getBoard_,
+    getBoard: getBoard_, userRequestCode: userRequestCode_, userVerifyCode: userVerifyCode_,
+    // ผู้ขอที่ยืนยันอีเมลแล้ว
+    submitRequest: submitRequest_, getMyRequests: getMyRequests_, mailMyDocument: mailMyDocument_,
     // ผู้ที่มีลิงก์ลับของเอกสารหรือใบสั่งงาน
     getDocument: getDocument_, getJob: getJob_, reportJob: reportJob_,
     // เจ้าหน้าที่
@@ -40,8 +42,9 @@ function userError_(message) { return Object.assign(new Error(message), { forUse
 
 const DAILY_LIMIT = 10;
 
-function submitRequest_(input) {
-  const r = Object.assign(validateIdentity_(input), validateTrip_(input));
+function submitRequest_(token, input) {
+  // อีเมลมาจากการยืนยัน ไม่ใช่จากที่หน้าเว็บส่งมา
+  const r = Object.assign(validateIdentity_({ email: requireUser_(token), name: input.name }), validateTrip_(input));
   checkNotPast_(r);
   if (input.policy !== true) throw userError_('กรุณายอมรับระเบียบการใช้รถโรงเรียน');
   const signature = checkSignature_(input.signature);
@@ -62,8 +65,7 @@ function submitRequest_(input) {
   }
   const mailed = mailRequester_(r, 'ได้รับคำขอใช้รถ', 'ได้รับคำขอใช้รถของท่านแล้ว');
   mailStaff_(r, 'คำขอใช้รถใหม่', 'มีคำขอใหม่จาก ' + r.name);
-  // รหัสเอกสารให้เฉพาะเครื่องที่ส่งคำขอ getMyRequests ต้องไม่ส่งรหัสนี้ เพราะใครก็พิมพ์อีเมลของผู้อื่นได้
-  return { no: r.no, mailed: mailed, docKey: docKey_(r) };
+  return { no: r.no, mailed: mailed };
 }
 
 /** ออกเลขที่ บันทึกคำขอใหม่ และเก็บประวัติว่าใครสร้าง ต้องเรียกภายใน withLock_ */
@@ -75,15 +77,16 @@ function createRequest_(r, who, action, detail) {
   logHistory_(r.no, who, action, detail);
 }
 
-/** อีเมลที่พิมพ์ไม่ใช่การยืนยันตัวตน จึงส่งกลับเฉพาะข้อมูลที่จำเป็น ไม่มีเบอร์โทร */
-function getMyRequests_(email) {
-  const mine = checkEmail_(email);
+/** คำขอของผู้ที่ยืนยันอีเมลแล้ว ส่งเฉพาะข้อมูลที่หน้าเว็บใช้ และรหัสเปิดเอกสารเมื่ออนุมัติครบ */
+function getMyRequests_(token) {
+  const mine = requireUser_(token);
   const history = readRows_('history');
   return allRequests_().filter((r) => r.email === mine).reverse().map((r) => {
     const o = {};
     ['no', 'status', 'destination', 'startDate', 'startTime', 'endDate', 'endTime', 'vehicleType', 'vehicle', 'driver', 'staffNote']
       .forEach((k) => { o[k] = r[k]; });
     o.steps = steps_(r, history.filter((h) => h[1] === r.no));
+    if (STEPS_DONE[r.status] >= 4) o.docKey = docKey_(r);
     return o;
   });
 }
@@ -118,9 +121,9 @@ function steps_(r, history) {
   });
 }
 
-/** ส่งลิงก์เอกสารไปที่อีเมลของคำขอเท่านั้น ไม่ส่งกลับหน้าเว็บ เพราะผู้เรียกอาจไม่ใช่เจ้าของอีเมล */
-function mailMyDocument_(email, no) {
-  const mine = checkEmail_(email);
+/** ส่งลิงก์เอกสารไปที่อีเมลของผู้ขอ */
+function mailMyDocument_(token, no) {
+  const mine = requireUser_(token);
   const r = findRequest_(String(no));
   if (r.email !== mine || STEPS_DONE[r.status] < 4 || !STEPS_DONE[r.status]) throw userError_('เอกสารจะพร้อมเมื่อคำขออนุมัติครบแล้ว');
   const cache = CacheService.getScriptCache();
@@ -225,42 +228,85 @@ function staffSetPassword_(token, value, newKey) {
 }
 
 function staffRequestCode_(value) {
-  const email = checkStaffEmail_(value);
-  const cache = CacheService.getScriptCache();
-  // กันผู้อื่นพิมพ์อีเมลเจ้าหน้าที่แล้วกดส่งรหัสรัวๆ
-  withLock_(() => {
-    const sent = (JSON.parse(cache.get('sent-' + email)) || []).filter((at) => at > Date.now() - 3600000);
-    if (sent.length && sent[sent.length - 1] > Date.now() - 60000) throw userError_('เพิ่งส่งรหัสไปที่อีเมลนี้ กรุณารอ 1 นาทีก่อนขอรหัสใหม่');
-    if (sent.length >= CODES_PER_HOUR) throw userError_('อีเมลนี้ขอรหัสครบ ' + CODES_PER_HOUR + ' ครั้งใน 1 ชั่วโมงแล้ว กรุณารอ หรือให้ผู้ดูแลระบบตั้งรหัสผ่านให้');
-    cache.put('sent-' + email, JSON.stringify(sent.concat(Date.now())), 3600);
-  });
-  const challenge = Utilities.getUuid();
-  const code = String(parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) % 100000000).padStart(8, '0');
-  cache.put('code-' + challenge, JSON.stringify({ email: email, code: code, tries: CODE_TRIES }), CODE_MINUTES * 60);
-  MailApp.sendEmail({
-    to: email, name: SENDER, subject: 'รหัสเข้าส่วนเจ้าหน้าที่ ระบบขอใช้รถ',
-    body: 'รหัสของท่านคือ ' + code + '\n\nใช้ได้ ' + CODE_MINUTES + ' นาที ห้ามบอกรหัสนี้กับผู้อื่น\nหากท่านไม่ได้ขอรหัส ไม่ต้องทำอะไร',
-  });
-  return challenge;
+  return sendCode_(checkStaffEmail_(value), 'code-', 'รหัสเข้าส่วนเจ้าหน้าที่ ระบบขอใช้รถ');
 }
 
 /** newKey คือรหัสผ่านใหม่ที่ตั้งพร้อมกับการยืนยันอีเมล */
 function staffVerifyCode_(challenge, code, newKey, remember) {
-  const key = 'code-' + String(challenge);
+  const email = takeCode_('code-' + String(challenge), code);
+  checkStaffEmail_(email); // อาจถูกลบออกจากรายชื่อหลังขอรหัส
+  if (newKey) savePassword_(email, newKey);
+  return Object.assign(newSession_(email, remember === true), { passwordSaved: !!newKey });
+}
+
+// ---------- รหัส 8 หลักทางอีเมล ใช้ทั้งเจ้าหน้าที่และผู้ขอ ----------
+
+/** ส่งรหัสทางอีเมล คืนเลขอ้างอิงที่ต้องส่งกลับมาพร้อมรหัส prefix แยกรหัสของผู้ขอกับเจ้าหน้าที่ ใช้ข้ามกันไม่ได้ */
+function sendCode_(email, prefix, subject) {
+  const cache = CacheService.getScriptCache();
+  // กันผู้อื่นพิมพ์อีเมลแล้วกดส่งรหัสรัวๆ
+  withLock_(() => {
+    const recent = (key) => (JSON.parse(cache.get(key)) || []).filter((at) => at > Date.now() - 3600000);
+    const sent = recent('sent-' + email);
+    if (sent.length && sent[sent.length - 1] > Date.now() - 60000) throw userError_('เพิ่งส่งรหัสไปที่อีเมลนี้ กรุณารอ 1 นาทีก่อนขอรหัสใหม่');
+    if (sent.length >= CODES_PER_HOUR) throw userError_('อีเมลนี้ขอรหัสครบ ' + CODES_PER_HOUR + ' ครั้งใน 1 ชั่วโมงแล้ว กรุณารอ หรือติดต่อผู้ดูแลระบบ');
+    // ใครก็ขอรหัสผู้ขอได้ จึงจำกัดรวมทั้งระบบ ไม่ให้โควตาอีเมลแจ้งเตือนหมด รหัสของเจ้าหน้าที่ไม่นับรวม
+    if (prefix === USER_CODE) {
+      const all = recent('sent-all');
+      if (all.length >= USER_CODES_PER_HOUR) throw userError_('ขณะนี้มีผู้ขอรหัสจำนวนมาก กรุณาลองใหม่ภายหลัง');
+      cache.put('sent-all', JSON.stringify(all.concat(Date.now())), 3600);
+    }
+    cache.put('sent-' + email, JSON.stringify(sent.concat(Date.now())), 3600);
+  });
+  const challenge = Utilities.getUuid();
+  const code = String(parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) % 100000000).padStart(8, '0');
+  cache.put(prefix + challenge, JSON.stringify({ email: email, code: code, tries: CODE_TRIES }), CODE_MINUTES * 60);
+  MailApp.sendEmail({
+    to: email, name: SENDER, subject: subject,
+    body: 'รหัสของท่านคือ ' + code + '\n\nกลับไปกรอกรหัสนี้ในหน้าเว็บที่เปิดค้างไว้\nใช้ได้ ' + CODE_MINUTES + ' นาที ห้ามบอกรหัสนี้กับผู้อื่น\nหากท่านไม่ได้ขอรหัส ไม่ต้องทำอะไร',
+  });
+  return challenge;
+}
+
+/** รหัสถูกต้องคืนอีเมลและใช้ซ้ำไม่ได้ ผิดครบจำนวนครั้งต้องขอใหม่ */
+function takeCode_(key, code) {
   const cache = CacheService.getScriptCache();
   // ล็อกเพื่อให้นับจำนวนครั้งที่ลองได้ถูกต้องแม้ยิงเข้ามาพร้อมกัน
   const email = withLock_(() => {
     const saved = JSON.parse(cache.get(key));
     if (!saved) return '';
-    if (saved.code === String(code)) { cache.remove(key); return saved.email; }
+    if (saved.code === String(code).trim()) { cache.remove(key); return saved.email; }
     saved.tries -= 1;
     if (saved.tries > 0) cache.put(key, JSON.stringify(saved), CODE_MINUTES * 60); else cache.remove(key);
     return '';
   });
   if (!email) throw userError_('รหัสไม่ถูกต้องหรือหมดอายุ ถ้าลองหลายครั้งแล้ว กรุณาขอรหัสใหม่');
-  checkStaffEmail_(email); // อาจถูกลบออกจากรายชื่อหลังขอรหัส
-  if (newKey) savePassword_(email, newKey);
-  return Object.assign(newSession_(email, remember === true), { passwordSaved: !!newKey });
+  return email;
+}
+
+// ---------- ผู้ขอ: ยืนยันอีเมลครั้งแรก แล้วเครื่องจำไว้ (แบบเดียวกับ School Care) ----------
+
+const USER_DAYS = 180;
+const USER_CODE = 'ucode-';
+const USER_CODES_PER_HOUR = 60;
+
+// คำนำหน้า 'user' ทำให้ token ผู้ขอใช้เข้าส่วนเจ้าหน้าที่ไม่ได้
+function userSign_(email, expires) { return sign_(['user', email, expires].join('|')); }
+function newUserSession_(email) {
+  const expires = Date.now() + USER_DAYS * 86400000;
+  return { email: email, token: [email, expires, userSign_(email, expires)].join('|') };
+}
+
+function userRequestCode_(value) { return sendCode_(checkEmail_(value), USER_CODE, 'รหัสยืนยันอีเมล ระบบขอใช้รถ'); }
+function userVerifyCode_(challenge, code) { return newUserSession_(takeCode_(USER_CODE + String(challenge), code)); }
+
+/** คืนอีเมลของผู้ขอที่ยืนยันแล้ว */
+function requireUser_(token) {
+  const [email, expires, signature] = String(token).split('|');
+  if (!signature || !(Number(expires) > Date.now()) || userSign_(email, expires) !== signature) {
+    throw Object.assign(userError_('กรุณายืนยันอีเมลอีกครั้ง'), { signIn: true });
+  }
+  return email;
 }
 
 function sign_(text) {

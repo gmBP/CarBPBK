@@ -1,11 +1,16 @@
 const DOMAIN = 'bp-school.ac.th';
 const KEY = 'carbooking-user';
-let user = null; // { email, name, title, position, department, phone, docs } docs = รหัสเปิดเอกสารของคำขอที่ส่งจากเครื่องนี้ { เลขที่: รหัส }
+const PENDING_KEY = 'carbooking-user-code';
+const CODE_MINUTES = 10;
+let user = null; // { email, token, name, title, position, department, phone } token ได้จากการยืนยันอีเมล อยู่ได้ 180 วัน
 
 // บางเบราว์เซอร์ปิด localStorage (เช่น โหมดส่วนตัว) ระบบยังต้องใช้ได้ แค่จำไม่ได้
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
-const remember = () => { try { localStorage.setItem(KEY, JSON.stringify(user)); } catch (e) { /* ใช้ต่อได้โดยไม่จำ */ } };
-const forget = () => { try { localStorage.removeItem(KEY); } catch (e) { /* ไม่มีอะไรให้ลบ */ } };
+const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+const store = (key, value) => { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch (e) { /* ใช้ต่อได้โดยไม่จำ */ } };
+
+// { challenge, user, at } กำลังรอรหัส เก็บไว้เพราะมือถืออาจโหลดหน้าใหม่ตอนสลับไปเปิดอีเมล
+let pending = null;
+const setPending = (next) => { pending = next; store(PENDING_KEY, next); };
 
 let page = 'home';
 let month = today().slice(0, 7);
@@ -23,16 +28,35 @@ function tab(name) {
   scrollTo(0, 0);
 }
 
-/** ยังไม่รู้ว่าใครใช้ ให้ถามอีเมลและชื่อก่อนแสดงหน้าอื่น */
+/** ยังไม่รู้ว่าใครใช้ ให้ถามอีเมลและชื่อ หรือรหัสที่ส่งไปแล้ว ก่อนแสดงหน้าอื่น */
 function ask() {
   page = 'enter';
   document.querySelectorAll('[data-in], #mine, nav').forEach((el) => { el.hidden = true; });
-  $('#enter').hidden = false;
+  $('#enter').hidden = !!pending;
+  $('#code').hidden = !pending;
+  if (pending) {
+    $('#sentTo').textContent = pending.user.email;
+    $('#openMail').href = 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(pending.user.email);
+  }
   scrollTo(0, 0);
 }
 
+/** เติมข้อมูลที่จำไว้ แล้วให้ยืนยันอีเมลใหม่ */
+function askAgain() {
+  user = { ...user, token: '' };
+  store(KEY, user);
+  fillForm($('#enter'), { ...splitName(user.name), email: user.email });
+  render();
+  ask();
+}
+
+// ทุกคำสั่งของผู้ขอแนบ token ไปด้วย ถ้าหมดอายุให้กลับไปยืนยันอีเมล
+async function callUser(action, ...args) {
+  try { return await call(action, user.token, ...args); } catch (e) { if (e.signIn && user) askAgain(); throw e; }
+}
+
 function enter() {
-  $('#enter').hidden = true;
+  $('#enter').hidden = $('#code').hidden = true;
   $('nav').hidden = false;
   render();
   tab('home');
@@ -115,14 +139,14 @@ async function refresh() {
   const email = user.email;
   $('#list').innerHTML = '<p class="mut">กำลังโหลด…</p>';
   try {
-    const rows = await call('getMyRequests', email);
+    const rows = await callUser('getMyRequests');
     if (!user || user.email !== email) return; // เปลี่ยนผู้ใช้ระหว่างโหลด
     $('#list').innerHTML = rows.map((r) => `<div class="card">
       <div class="title"><h2>${esc(r.destination)}</h2>${pill(r.status)}</div>
       <div class="mut">เลขที่ ${esc(r.no)}</div>
       <div class="mut">${esc(when(r))}<br>${esc(r.vehicle || 'ขอ' + r.vehicleType)}${r.driver ? ' · ' + esc(r.driver) : ''}</div>
       ${timeline(r.steps)}
-      ${r.steps[3].state === 'done' ? `<div class="row">${(user.docs || {})[r.no] ? `<a class="button primary" target="_blank" rel="noopener" href="${esc(pageLink('doc.html', r.no, user.docs[r.no]))}">ดาวน์โหลด บท.04 (PDF)</a>` : ''}<button data-doc="${esc(r.no)}">ส่ง บท.04 เข้าอีเมลของฉัน</button></div>` : ''}
+      ${r.docKey ? `<div class="row"><a class="button primary" target="_blank" rel="noopener" href="${esc(pageLink('doc.html', r.no, r.docKey))}">ดาวน์โหลด บท.04 (PDF)</a><button data-doc="${esc(r.no)}">ส่ง บท.04 เข้าอีเมลของฉัน</button></div>` : ''}
       ${r.staffNote ? '<div>หมายเหตุ: ' + esc(r.staffNote) + '</div>' : ''}
     </div>`).join('') || '<p>ยังไม่มีคำขอ กด "ขอใช้รถ" เพื่อเริ่ม</p>';
   } catch (e) {
@@ -140,26 +164,50 @@ $('#dayDate').onchange = (e) => { if (e.target.value) { day = e.target.value; bo
 $('.month').onclick = (e) => { if (e.target.dataset.by) { month = moveMonth(month, Number(e.target.dataset.by)); calendar(); } };
 $('#list').onclick = (e) => {
   const no = e.target.dataset.doc;
-  if (no) saving('กำลังส่งเอกสารเข้าอีเมล', async () => { await call('mailMyDocument', user.email, no); return 'ส่งเอกสารเลขที่ ' + no + ' ไปที่ ' + user.email + ' แล้ว'; });
+  if (no) saving('กำลังส่งเอกสารเข้าอีเมล', async () => { await callUser('mailMyDocument', no); return 'ส่งเอกสารเลขที่ ' + no + ' ไปที่ ' + user.email + ' แล้ว'; });
 };
-$('#switch').onclick = () => { forget(); user = null; $('#enter').reset(); $('#request').reset(); clearPad(); $('#list').innerHTML = ''; message(''); render(); ask(); };
+$('#switch').onclick = () => { store(KEY, null); setPending(null); user = null; $('#enter').reset(); $('#request').reset(); clearPad(); $('#list').innerHTML = ''; message(''); render(); ask(); };
 
-function setUser(f) {
-  const email = f.email.trim().toLowerCase();
-  const error = !email.endsWith('@' + DOMAIN) ? 'กรุณาใช้อีเมลโรงเรียนที่ลงท้ายด้วย @' + DOMAIN : '';
-  if (error) { message(error, true); return false; }
-  // คนเดิมที่กลับมาเพิ่มคำนำหน้า ต้องไม่เสียข้อมูลที่จำไว้
-  user = { ...(user && user.email === email && user), email, name: f.name, title: f.title };
-  remember();
-  return true;
-}
+// ---------- ยืนยันอีเมลด้วยรหัสครั้งแรกของแต่ละเครื่อง ----------
+
+const sendCode = (next) => saving('กำลังส่งรหัสไปที่อีเมล', async () => {
+  const challenge = await call('userRequestCode', next.email).catch((e) => {
+    throw e.message === 'ไม่รู้จักคำสั่งนี้' ? new Error('ระบบกำลังอัปเดต กรุณาลองใหม่ภายหลัง หรือติดต่อเจ้าหน้าที่') : e; // หน้าเว็บใหม่กว่า Apps Script
+  });
+  setPending({ challenge, user: next, at: Date.now() });
+  $('#code').reset();
+  ask();
+  return 'ส่งรหัสไปที่ ' + next.email + ' แล้ว';
+}, { retrySafe: true });
 
 $('#enter').onsubmit = (e) => {
   e.preventDefault();
   const f = readForm(e.target);
-  if (!setUser(f)) return;
+  const email = f.email.trim().toLowerCase();
+  if (!email.endsWith('@' + DOMAIN)) return message('กรุณาใช้อีเมลโรงเรียนที่ลงท้ายด้วย @' + DOMAIN, true);
+  // คนเดิมที่กลับมายืนยันใหม่ ต้องไม่เสียข้อมูลที่จำไว้
+  const { position, department, phone } = (user && user.email === email && user) || {};
+  sendCode({ email, name: f.name, title: f.title, position, department, phone });
+};
+$('#code').onsubmit = (e) => {
+  e.preventDefault();
+  saving('กำลังตรวจรหัส', async () => {
+    const { token } = await call('userVerifyCode', pending.challenge, e.target.elements.code.value);
+    if (user && user.email !== pending.user.email) { $('#request').reset(); clearPad(); } // คนละคนกับที่กรอกค้างไว้
+    user = { ...pending.user, token };
+    store(KEY, user);
+    setPending(null);
+    enter();
+    return 'ยืนยันอีเมลแล้ว ครั้งต่อไปเข้าใช้งานในเครื่องนี้ได้เลย';
+  }, { retrySafe: true });
+};
+$('#resend').onclick = () => sendCode(pending.user);
+$('#wrong').onclick = () => {
+  const { email, name } = pending.user;
+  setPending(null);
   message('');
-  enter();
+  fillForm($('#enter'), { ...splitName(name), email });
+  ask();
 };
 
 // ---------- ลายเซ็นและไฟล์แนบ ----------
@@ -224,10 +272,10 @@ $('#request').onsubmit = (e) => {
   saving('กำลังเตรียมคำขอ', async (step) => {
     const files = await attachments(step);
     step(files.length ? 'กำลังส่งคำขอและไฟล์แนบ' : 'กำลังส่งคำขอ', 95);
-    const res = await call('submitRequest', { ...f, email: user.email, name: user.name, policy: $('#policy').checked,
+    const res = await callUser('submitRequest', { ...f, name: user.name, policy: $('#policy').checked,
       signature: signed ? pad.toDataURL('image/png') : '', files });
-    user = { ...user, position: f.position, department: f.department, phone: f.phone, docs: { ...user.docs, ...(res.docKey && { [res.no]: res.docKey }) } };
-    remember();
+    user = { ...user, position: f.position, department: f.department, phone: f.phone };
+    store(KEY, user);
     boards = {};
     e.target.reset();
     clearPad();
@@ -237,12 +285,15 @@ $('#request').onsubmit = (e) => {
   });
 };
 
-user = load();
-if (user && !user.title) user.title = splitName(user.name).title;
-if (user && user.title) enter();
-else {
-  if (user) fillForm($('#enter'), { email: user.email, ...splitName(user.name) }); // จำไว้ก่อนมีช่องคำนำหน้า
+user = load(KEY);
+pending = load(PENDING_KEY);
+if (pending && Date.now() - pending.at > CODE_MINUTES * 60000) setPending(null);
+if (user && user.token) enter();
+else if (user) {
+  askAgain(); // เคยเข้าไว้ก่อนมีการยืนยันอีเมล
+  if (!pending) message('ระบบเพิ่มการยืนยันอีเมล กรุณาตรวจข้อมูลแล้วกด "รับรหัสทางอีเมล" ทำครั้งเดียวต่อเครื่อง');
+  scrollTo(0, 0); // ข้อความอยู่บนสุดของหน้า
+} else {
   render();
   ask();
-  if (user) message('กรุณาเลือกคำนำหน้าชื่อ เพื่อให้เอกสาร บท.04 ถูกต้อง');
 }

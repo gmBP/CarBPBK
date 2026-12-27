@@ -53,11 +53,20 @@
   <form id="enter" class="card login" hidden>
     <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
     <h1>ยินดีต้อนรับ</h1>
-    <p>กรอกอีเมลโรงเรียนและชื่อเพื่อเข้าใช้งาน ครั้งต่อไประบบจะจำไว้ในเครื่องนี้</p>
+    <p>กรอกอีเมลโรงเรียนและชื่อเพื่อเข้าใช้งาน ครั้งแรกระบบจะส่งรหัสไปยืนยันที่อีเมล ครั้งต่อไปเข้าได้เลยในเครื่องนี้</p>
     <label>อีเมลโรงเรียน<input name="email" type="email" autocomplete="email" placeholder="name@bp-school.ac.th" required></label>
     <div id="nameFields"></div>
-    <button class="primary big">เข้าใช้งาน</button>
+    <button class="primary big">รับรหัสทางอีเมล</button>
     <p class="mut">ถ้าใช้เครื่องร่วมกับผู้อื่น ให้กด "เปลี่ยนผู้ใช้" เมื่อใช้เสร็จ</p>
+  </form>
+  <form id="code" class="card login" hidden>
+    <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
+    <h1>กรอกรหัสจากอีเมล</h1>
+    <p>ส่งรหัส 8 หลักไปที่ <b id="sentTo"></b> แล้ว ใช้ได้ 10 นาที ถ้าไม่พบใน 1-2 นาที ให้ดูในจดหมายขยะ</p>
+    <p><a class="button" id="openMail" target="_blank" rel="noopener noreferrer">เปิดอีเมล</a></p>
+    <label>รหัส 8 หลัก<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
+    <button class="primary big">ยืนยันและเข้าใช้งาน</button>
+    <div class="row"><button type="button" id="resend">ส่งรหัสใหม่</button><button type="button" id="wrong">แก้อีเมล</button></div>
   </form>
   <section id="mine" hidden><h1>สถานะคำขอของฉัน</h1><p class="mut">หากข้อมูลไม่ถูกต้องหรือต้องการยกเลิก กรุณาติดต่อเจ้าหน้าที่งานยานพาหนะ</p><div id="list"></div></section>
 
